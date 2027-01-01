@@ -302,7 +302,7 @@ cmp -s "$dir/hashtab" "$stage/hashtab" || exit 1
 grep -Fxq "VERSION \"$(cat remath/.installed)\"" "$stage/remath.qmd" || exit 1
 chmod 700 "$stage/pen" "$stage/control"
 ./remath/pen --stop >/dev/null 2>&1 || true
-rm -f remath/armed remath/ink.sock
+rm -f remath/armed remath/ink.sock remath/session
 mv -f "$stage/pen" remath/pen
 mv -f "$stage/control" remath/control
 mv -f "$stage/remath.qmd" "$dir/remath.qmd"

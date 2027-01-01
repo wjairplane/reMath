@@ -91,7 +91,7 @@ scene = (out/"applied/qml/DocumentView.qml").read_text().replace("import net.asi
 for name,content in {
     "SelectionContextualMenu": source,
     "CommandExecutor": """Item {
-        function executeCommand(cmd, args) { return JSON.stringify({stdout: args[0]==="arm" ? "recording" : args[0]==="recognize" ? "2+3" : (parent.parent.parent.armed ? "ready" : "")}) }
+        function executeCommand(cmd, args) { return JSON.stringify({stdout: ["mode","resume","arm"].indexOf(args[0])>=0 ? "recording" : args[0]==="recognize" ? "2+3" : (parent.parent.parent.armed ? "ready" : "")}) }
     }
 """,
     "AsyncCommandExecutor": """Item {
@@ -237,6 +237,37 @@ for rect,target in [
     QTest.qWait(320)
     assert doc.property("writes")==0
     windows[-1].close()
+doc=create()
+QTest.qWait(130)
+button=doc.findChild(QObject,"remathAction")
+doc.setProperty("armed",False)
+def choose():
+    for _ in range(2):
+        assert QMetaObject.invokeMethod(button,"choose")
+    return doc.findChild(QObject,"remathWriter")
+mode=choose()
+for _ in range(2):
+    assert QMetaObject.invokeMethod(mode,"startMode")
+assert mode.objectName()=="remathSession"
+doc.setProperty("armed",True)
+for n in (1,2):
+    doc.setProperty("toolbarTool",11)
+    doc.setProperty("toolbarGesture",6)
+    job=choose()
+    assert job and mode.property("paused")
+    doc.setProperty("toolbarTool",15)
+    doc.setProperty("toolbarGesture",1)
+    QMetaObject.invokeMethod(job,"confirm")
+    assert mode.property("paused")
+    QTest.qWait(700)
+    assert doc.property("writes")==n and not mode.property("paused")
+doc.setProperty("toolbarTool",11)
+doc.setProperty("toolbarGesture",6)
+assert choose().property("waiting")
+QMetaObject.invokeMethod(mode,"stopMode")
+QTest.qWait(100)
+assert not doc.findChild(QObject,"remathSession") and not doc.findChild(QObject,"remathWriter")
+windows[-1].close()
 for token in ("grabToImage","Canvas {","getImageData","drawImage"):
     assert token not in (out/"test.qmd").read_text()
 print("Hardware bounds, edge placement, unarmed mode and capture exclusion passed")

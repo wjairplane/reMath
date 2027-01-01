@@ -63,7 +63,7 @@ func main() {
 		return PushButton{Text: name, MinSize: Size{88, 34}, OnClicked: func() { start(name) }}
 	}
 	err := (MainWindow{
-		AssignTo: &window, Title: "reMath Setup — Milestone 3", MinSize: Size{690, 500},
+		AssignTo: &window, Title: "reMath Setup — 4.1", MinSize: Size{690, 500},
 		Font:   Font{Family: "Segoe UI", PointSize: 10},
 		Layout: VBox{Margins: Margins{24, 20, 24, 22}, Spacing: 12},
 		Children: []Widget{

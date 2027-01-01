@@ -11,7 +11,7 @@ property Component reMathFactory: Component {
         border.width: 2
         color: tap.pressed ? "black" : "white"
         z: reMathMenu.z + 1
-        visible: reMathMenu.visible && !pending
+        visible: reMathMenu.visible && (!pending || pending.modeId)
         x: Math.max(0, Math.min(parent.width - width, reMathMenu.x + reMathMenu.width - width))
         y: reMathMenu.y >= height + 12 ? reMathMenu.y - height - 12 : reMathMenu.y + reMathMenu.height + 12
         onVisibleChanged: { if (!visible) confirmWrite = false }
@@ -32,7 +32,7 @@ property Component reMathFactory: Component {
             onClicked: { mathAction.choose() }
         }
         function choose() {
-            if (!visible || pending) return
+            if (!visible || (pending && !pending.modeId)) return
             if (!confirmWrite) {
                 confirmWrite = true
                 timeout.restart()
@@ -46,7 +46,9 @@ property Component reMathFactory: Component {
                 console.warn("reMath refused: unknown view, orientation or tool")
                 return
             }
+            var mode = null
             for (var k = 0; k < view.children.length; k++) {
+                if (view.children[k].objectName === "remathSession") mode = view.children[k]
                 if (view.children[k].objectName === "remathWriter") return
             }
             var handler = reMathMenu.parent
@@ -59,8 +61,12 @@ property Component reMathFactory: Component {
             }
             var bounds = Qt.rect(rect.x, rect.y, rect.width, rect.height)
             console.log("reMath selection", count, bounds, handler.sceneSelectionRect)
-            var check = JSON.parse(guard.executeCommand("/home/root/remath/control", ["check"]))
+            var check = JSON.parse(guard.executeCommand("/home/root/remath/control", mode ? ["check", mode.modeId] : ["check"]))
             var armed = check.stdout.trim() === "ready"
+            if (mode) {
+                if (!armed || !mode.active()) { mode.finish("expired"); return }
+                mode.paused = true
+            }
             var reading = ""
             if (armed) {
                 var args = ["recognize",String(Math.round(bounds.x)),String(Math.round(bounds.y)),
@@ -75,9 +81,11 @@ property Component reMathFactory: Component {
                     console.warn("reMath using local writer")
                     pending = Qt.createQmlObject(__REMATH_WRITER__, view, "reMathWriter.qml")
                 }
+                pending.ownerMode = mode
                 pending.begin(view, bounds, armed, reading)
             } catch (error) {
                 console.warn("reMath writer creation failed", error)
+                if (mode) mode.finish("failed")
                 pending = null
             }
         }

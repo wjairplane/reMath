@@ -25,7 +25,61 @@ Item {
     property bool recordPrompt: false
     property bool recording: false
     CommandExecutor { id: commands }
+    property string modeId: ""
+    property var ownerMode: null
+    property bool paused: false
+    property bool modePrompt: false
+    property double deadline: 0
+    function active() {
+        return !done && valid() && Date.now() < deadline
+    }
+    function startMode() {
+        if (authorized || failure || done || recording || !valid() || modeId) return
+        if (!modePrompt) { recordPrompt = false; modePrompt = true; return }
+        modeId = String(Date.now())
+        deadline = Date.now() + 300000
+        objectName = "remathSession"
+        waiting = false
+        listen("mode")
+    }
+    function listen(action) {
+        if (!active()) { finish("mode expired"); return }
+        try {
+            var result = JSON.parse(commands.executeCommand("/home/root/remath/control", [action,modeId]))
+            if (result.stdout.indexOf("recording") >= 0) {
+                paused = false
+                expiry.interval = Math.max(1, Math.min(60000, deadline - Date.now()))
+                expiry.restart()
+                return
+            }
+        } catch (e) { console.warn(e) }
+        finish("reader unavailable")
+    }
+    Connections {
+        target: job.ownerMode || null
+        ignoreUnknownSignals: true
+        function onDoneChanged() {
+            if (job.ownerMode && job.ownerMode.done && job.waiting) job.finish("mode stopped")
+        }
+    }
+    function stopMode() { finish("mode stopped") }
+    Rectangle {
+        visible: !!job.modeId && !job.done
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 12
+        width: 346
+        height: 68
+        radius: 10
+        border.width: 2
+        Text {
+            anchors.centerIn: parent
+            font.pixelSize: 24
+            text: job.paused ? "Math paused · Stop" : "Math recording · Stop"
+        }
+        MouseArea { anchors.fill: parent; onClicked: job.stopMode() }
+    }
     function startNext() {
+        modePrompt = false
         if (authorized || failure || done || recording || !valid()) return
         if (!recordPrompt) { recordPrompt = true; return }
         var r = JSON.parse(commands.executeCommand("/home/root/remath/control", ["arm","disposable"]))
@@ -147,6 +201,8 @@ Item {
         expiry.stop()
         settle.stop()
         if (writer.running) writer.terminateCommand(100)
+        if (modeId) commands.executeCommand("/home/root/remath/control", ["end",modeId])
+        if (ownerMode) ownerMode.finish("review closed")
         job.destroy()
     }
     function reject(reason) {
@@ -226,6 +282,7 @@ Item {
             fontSizeMode: Text.Fit
             text: job.failure || (!job.authorized ?
                 (job.recording ? "Recording · Write now, then lasso" :
+                 job.modePrompt ? "All pen contacts · RAM only · 60 s per round" :
                  job.recordPrompt ? "All pen strokes · 60 s · Local memory" : "No recording · Disposable page only") :
                 (job.expression || "No reading") + (job.answer ? "  ≈  " + job.answer : "  ·  Check input"))
         }
@@ -234,7 +291,7 @@ Item {
             width: 86
             height: 78
             onClicked: {
-                if (job.recording || job.authorized)
+                if (!job.ownerMode && (job.recording || job.authorized))
                     commands.executeCommand("/home/root/remath/control", ["stop"])
                 job.finish("cancelled")
             }
@@ -272,14 +329,29 @@ Item {
             font.pixelSize: 24
             text: job.failure ? "Dismiss and retry" : job.recording ?
                 "Tap Math → Calculate to finish" : job.recordPrompt ?
-                "Tap to record and allow one confirmed answer" : "Record next expression…"
+                "Confirm one recording" : "Record next expression…"
         }
         MouseArea {
             y: 80
-            width: parent.width
+            width: parent.width/2
             height: 80
             visible: !job.authorized && !job.failure && !job.recording
             onClicked: job.startNext()
+        }
+        Rectangle {
+            visible: !job.authorized && !job.failure && !job.recording &&
+                     !!job.view && typeof job.view.reMathCreateWriter === "function"
+            x: parent.width/2
+            y: 80
+            width: parent.width/2
+            height: 80
+            border.width: 1
+            Text {
+                anchors.centerIn: parent
+                font.pixelSize: 24
+                text: job.modePrompt ? "Start up to 5 min" : "Math mode…"
+            }
+            MouseArea { anchors.fill: parent; onClicked: job.startMode() }
         }
         Grid {
             y: 80+82
@@ -309,9 +381,18 @@ Item {
         command: "/home/root/remath/control"
         arguments: ["answer",String(job.answerX),String(job.answerY),job.answer]
         onStdErrAvailable: function(errors) { console.warn("reMath helper", errors) }
-        onExitCodeChanged: { console.log("reMath exit", exitCode); job.finish("process ended") }
+        onExitCodeChanged: {
+            console.log("reMath exit", exitCode)
+            if (!job.done && exitCode === 0 && job.ownerMode) {
+                var session = job.ownerMode
+                job.ownerMode = null
+                session.listen("resume")
+            }
+            job.finish("process ended")
+        }
     }
     Component.onDestruction: {
+        if (!done && modeId) commands.executeCommand("/home/root/remath/control", ["end",modeId])
         if (!done && writer.running) writer.terminateCommand(100)
     }
 }

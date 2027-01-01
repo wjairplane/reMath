@@ -1,6 +1,15 @@
 # reMath
 
-Offline handwriting arithmetic inside the original reMarkable 2 notebook. **Milestone 3 is an experimental first recognizer.** The user confirmed that the previous placement-only release wrote 42 inside the target box and that both erasers worked. Recognition, correction and variable answers have only been exercised in simulation and ARM emulation.
+Offline handwriting arithmetic inside the original reMarkable 2 notebook. **Milestone 3 is an experimental first recognizer.** The user confirmed that the previous placement-only release wrote 42 inside the target box and that both erasers worked. The user reported success with the Milestone 3 trial.
+
+
+## 4.1 experimental Math mode
+
+After installing and restarting the UI, use a disposable portrait page at normal zoom. Skip Windows Record math. Lasso a starter mark and use a finger to tap **Math → Calculate → Math mode… → Start up to 5 min** with the pen away. Only new writing is captured. Wait for **Math recording**.
+
+Select Ballpoint, print 2+3, lasso it and tap **Math → Calculate**. Review or edit, select Ballpoint manually and confirm Write only over clear space. Wait for **Math recording** to return before writing 8/2 elsewhere. Tap the recording indicator to stop. Cancel or timeout ends the session. The Windows one-expression workflow remains available.
+
+Each round allows 60 seconds including review and stores up to 64 pen contacts locally in RAM, including unrelated writing. Avoid sensitive content. Keep the same view throughout. The reader exits on recognition and a fresh reader starts only after successful output. If the indicator disappears, start again. Windows Stop revokes recording but the indicator may remain until the next check or timeout. Ink already sent cannot be recalled. This mode has been simulated and needs tablet testing.
 
 ## Try 2 + 3
 

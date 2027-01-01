@@ -28,3 +28,11 @@ Keep a working SSH recovery path. If the UI fails to start, use Uninstall, then 
 On Linux or WSL with Go 1.25.7, Python 3 and Zig 0.13.0, run ./build.sh from the repository root for the ARM binary, then ./windows/build.sh. The second script runs local deployment tests and builds the executable and ZIP in build/. Source files and tablet scripts should use LF endings.
 
 To test stock provisioning with the official archive, set XOVI_TEST_ARCHIVE to its local path before running the Windows build script. The test substitutes a simulated tablet UI and firmware table.
+
+## 4.1 experimental Math mode
+
+After installing and restarting the UI, use a disposable portrait page at normal zoom. Skip Windows Record math. Lasso a starter mark and use a finger to tap **Math → Calculate → Math mode… → Start up to 5 min** with the pen away. Only new writing is captured. Wait for **Math recording**.
+
+Select Ballpoint, print 2+3, lasso it and tap **Math → Calculate**. Review or edit, select Ballpoint manually and confirm Write only over clear space. Wait for **Math recording** to return before writing 8/2 elsewhere. Tap the recording indicator to stop. Cancel or timeout ends the session. The Windows one-expression workflow remains available.
+
+Each round allows 60 seconds including review and stores up to 64 pen contacts locally in RAM, including unrelated writing. Avoid sensitive content. Keep the same view throughout. The reader exits on recognition and a fresh reader starts only after successful output. If the indicator disappears, start again. Windows Stop revokes recording but the indicator may remain until the next check or timeout. Ink already sent cannot be recalled. This mode has been simulated and needs tablet testing.

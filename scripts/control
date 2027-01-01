@@ -15,7 +15,7 @@ if [ "${1:-}" = uninstall ]; then
      rm -f "$home/.enabled-executor"
     fi
     "$home/pen" --stop >/dev/null 2>&1 || true
-    rm -f "$home/ink.sock" "$patch" "$home/armed" "$home/pen" "$home/control" "$home/.installed"
+    rm -f "$home/session" "$home/ink.sock" "$patch" "$home/armed" "$home/pen" "$home/control" "$home/.installed"
     rmdir "$home"
     exit
 fi
@@ -41,19 +41,43 @@ case "${1:-}" in
         cp remath.qmd "$patch"
         trap - EXIT
         ;;
-    arm|check|recognize|answer|stop)
+    arm|mode|resume|end|check|recognize|answer|stop)
         [ "$(cat "$home/.installed")" = "$version" ] || fail "Firmware changed"
+        session="$home/session"
         case "$1" in
-            arm) [ "${2:-}" = disposable ] || fail "Use arm disposable"
+            mode|resume|end)
+                case "${2:-}" in ''|*[!0-9]*) fail "Invalid mode ID" ;; esac
+                if [ "$1" != mode ]; then
+                    [ "$(cat "$session")" = "$2" ] || fail "Mode stopped"
+                    if [ "$1" = resume ]; then
+                        age=$(($(date +%s)-$(stat -c %Y "$session")))
+                        [ "$age" -ge 0 ] && [ "$age" -lt 300 ] || fail "Mode expired"
+                        [ ! -e "$home/armed" ] && [ ! -e "$home/ink.sock" ] || fail "Busy"
+                    fi
+                fi ;;
+        esac
+        case "$1" in
+            arm|mode|resume) [ "$1" != arm ] || [ "${2:-}" = disposable ] || fail "Use arm disposable"
                  "$home/pen" --probe
+                 if [ "$1" = arm ]; then rm -f "$session"; fi
+                 if [ "$1" = mode ]; then echo "$2" > "$session"; fi
                  "$home/pen" --stop >/dev/null 2>&1 || true
                  rm -f "$home/armed" "$home/ink.sock"
                  "$home/pen" --record || fail "Cannot start digitizer reader"
                  touch "$home/armed"
+                 if [ "$1" != arm ] && [ "$(cat "$session")" != "$2" ]; then
+                     "$home/pen" --stop || true
+                     rm -f "$home/armed"
+                     fail "Mode revoked"
+                 fi
                  echo recording ;;
-            stop) "$home/pen" --stop >/dev/null 2>&1 || true
+            stop|end) rm -f "$session"
+                  "$home/pen" --stop >/dev/null 2>&1 || true
                   rm -f "$home/armed" "$home/ink.sock" ;;
-            check) [ -f "$home/armed" ] && [ $(($(date +%s)-$(stat -c %Y "$home/armed"))) -le 60 ] || fail "Not armed"
+            check) if [ "$#" = 2 ]; then
+                       [ "$(cat "$session")" = "$2" ] && [ -S "$home/ink.sock" ] || fail "Mode inactive"
+                   fi
+                   [ -f "$home/armed" ] && [ $(($(date +%s)-$(stat -c %Y "$home/armed"))) -le 60 ] || fail "Not armed"
                    echo ready ;;
             recognize) [ "$#" = 6 ] || fail "Need bounds and item count"
                        shift
