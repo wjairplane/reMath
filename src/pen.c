@@ -1,0 +1,126 @@
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/input.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/file.h>
+#include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+#ifdef __arm__
+_Static_assert(sizeof(struct input_event) == 16, "unexpected ARM evdev ABI");
+#endif
+
+#define TICKET "/home/root/remath/armed"
+static int fd = -1, failed;
+static volatile sig_atomic_t stopped;
+static void stop(int sig) { stopped = sig; }
+
+static int axis(int code, int expected) {
+    struct input_absinfo a;
+    return ioctl(fd, EVIOCGABS(code), &a) == 0 && a.minimum == 0 &&
+           abs(a.maximum - expected) <= 2;
+}
+
+static int bit(unsigned char *bits, int code) {
+    return bits[code / 8] & (1 << (code % 8));
+}
+
+static int ready(void) {
+    unsigned char keys[KEY_MAX/8 + 1] = {0};
+    return ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) > 0 &&
+        bit(keys, BTN_TOOL_PEN) && bit(keys, BTN_STYLUS) && bit(keys, BTN_TOUCH) &&
+        axis(ABS_X,20966) && axis(ABS_Y,15725) && axis(ABS_PRESSURE,4095) &&
+        ioctl(fd, EVIOCGKEY(sizeof keys), keys) > 0 &&
+        !bit(keys, BTN_TOOL_PEN) && !bit(keys, BTN_TOOL_RUBBER) && !bit(keys, BTN_TOUCH);
+}
+
+static void event(int type, int code, int value) {
+    struct input_event e = {.type=type, .code=code, .value=value};
+    if (fd < 0) printf("%d %d %d\n", type, code, value);
+    else if (write(fd, &e, sizeof e) != sizeof e) failed = 1;
+}
+
+static void frame(void) {
+    event(EV_SYN,SYN_REPORT,0);
+    if (fd >= 0) usleep(5000);
+}
+
+static void position(int x, int y) {
+    // Portrait, 1404 x 1872. The physical sensor is rotated by 270 degrees.
+    event(EV_ABS,ABS_X,(1871-y)*20966/1871);
+    event(EV_ABS,ABS_Y,x*15725/1403);
+}
+
+static void lift(void) {
+    event(EV_ABS,ABS_PRESSURE,0);
+    event(EV_KEY,BTN_TOUCH,0);
+    event(EV_ABS,ABS_DISTANCE,40);
+    frame();
+    event(EV_KEY,BTN_TOOL_PEN,0);
+    frame();
+}
+
+typedef struct { int x,y; } Point;
+static void stroke(const Point *p, int n) {
+    if (failed || stopped) return;
+    event(EV_KEY,BTN_TOOL_PEN,1);
+    position(p->x,p->y);
+    event(EV_ABS,ABS_DISTANCE,20);
+    frame();
+    event(EV_ABS,ABS_DISTANCE,0);
+    event(EV_KEY,BTN_TOUCH,1);
+    event(EV_ABS,ABS_PRESSURE,1400);
+    frame();
+    for (int i=1; i<n; i++) {
+        int dx=p[i].x-p[i-1].x, dy=p[i].y-p[i-1].y;
+        int steps=(abs(dx)+abs(dy)+4)/5;
+        for (int k=1; k<=steps && !failed && !stopped; k++) {
+            position(p[i-1].x+dx*k/steps,p[i-1].y+dy*k/steps);
+            frame();
+        }
+    }
+    lift();
+}
+
+int main(int argc, char **argv) {
+    if (argc != 2) return 2;
+    if (!strcmp(argv[1],"--probe")) {
+        fd=open("/dev/input/event1",O_RDONLY|O_NONBLOCK|O_NOFOLLOW|O_CLOEXEC);
+        if (fd<0 || !ready()) {
+            fputs("Check event1 capabilities and move the pen away\n",stderr);
+            return 4;
+        }
+        puts("Digitizer capabilities match");
+        return 0;
+    }
+    if (!strcmp(argv[1],"--write-42")) {
+        struct stat s;
+        if (lstat(TICKET,&s) || !S_ISREG(s.st_mode) || s.st_uid ||
+            time(NULL)<s.st_mtime || time(NULL)-s.st_mtime>30 || unlink(TICKET)) {
+            fputs("Missing or expired one-shot authorization\n",stderr);
+            return 3;
+        }
+        fd=open("/dev/input/event1",O_WRONLY|O_NONBLOCK|O_NOFOLLOW|O_CLOEXEC);
+        if (fd<0 || flock(fd,LOCK_EX|LOCK_NB) || !ready()) {
+            fputs("Digitizer unavailable, unexpected or busy\n",stderr);
+            return 4;
+        }
+        signal(SIGTERM,stop);
+        signal(SIGINT,stop);
+        signal(SIGHUP,stop);
+    } else if (strcmp(argv[1],"--simulate")) return 2;
+    const Point four[]={{680,890},{642,947},{699,947}};
+    const Point stem[]={{685,890},{685,980}};
+    const Point two[]={{712,909},{720,896},{733,890},{750,893},{759,904},
+                       {758,919},{749,933},{710,978},{764,978}};
+    stroke(four,3);
+    stroke(stem,2);
+    stroke(two,9);
+    return failed || stopped ? 5 : 0;
+}

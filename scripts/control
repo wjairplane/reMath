@@ -1,0 +1,48 @@
+#!/bin/sh
+set -eu
+home=/home/root/remath
+xovi=/home/root/xovi
+qrr=$xovi/exthome/qt-resource-rebuilder
+patch=$qrr/remath.qmd
+fail() { echo "$*" >&2; exit 1; }
+
+if [ "${1:-}" = uninstall ]; then
+    [ -f "$home/.installed" ] || fail "No reMath installation"
+    rm -f "$patch" "$home/armed" "$home/pen" "$home/control" "$home/.installed"
+    rmdir "$home"
+    exit
+fi
+
+[ "$(uname -m)" = armv7l ] && [ "$(cat /sys/devices/soc0/machine)" = "reMarkable 2.0" ] || fail "Expected rM2 ARMv7"
+version=$(sed -n 's/^IMG_VERSION=//p' /etc/os-release | tr -d '"')
+echo "$version" | grep -Eq '^3\.29\.[0-9]+(\.[0-9]+)*$' || fail "Unsupported OS $version"
+for mod in qt-resource-rebuilder qt-command-executor; do
+    [ -f "$xovi/extensions.d/$mod.so" ] || fail "Missing $mod"
+done
+[ -s "$qrr/hashtab" ] || fail "Missing XOVI hashtab"
+umask 077
+case "${1:-}" in
+    install)
+        [ ! -e "$patch" ] && [ ! -e "$home" ] || fail "Already installed or conflicting files"
+        [ -s remath.qmd ] && [ -x pen ] || fail "Missing patch or helper"
+        grep -Fxq "VERSION \"$version\"" remath.qmd || fail "Patch version mismatch"
+        cmp -s hashtab "$qrr/hashtab" || fail "Device hashtab changed"
+        mkdir "$home"
+        trap 'rm -f "$home/pen" "$home/control" "$home/.installed" "$patch"; rmdir "$home"' EXIT
+        cp pen control "$home/"
+        echo "$version" > "$home/.installed"
+        cp remath.qmd "$patch"
+        trap - EXIT
+        ;;
+    arm|check|write)
+        [ "$(cat "$home/.installed")" = "$version" ] || fail "Firmware changed"
+        case "$1" in
+            arm) [ "${2:-}" = disposable ] || fail "Use arm disposable"
+                 "$home/pen" --probe
+                 touch "$home/armed" ;;
+            check) [ -f "$home/armed" ] && [ $(($(date +%s)-$(stat -c %Y "$home/armed"))) -le 30 ] || fail "Not armed"
+                   echo ready ;;
+            write) exec "$home/pen" --write-42 ;;
+        esac ;;
+    *) fail "Expected install, arm disposable, check, write or uninstall" ;;
+esac

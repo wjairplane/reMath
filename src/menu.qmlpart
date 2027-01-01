@@ -1,0 +1,109 @@
+property var reMathMenu: this
+property Component reMathFactory: Component {
+    Rectangle {
+        id: mathAction
+        objectName: "remathAction"
+        property bool confirmWrite: false
+        property var pen: null
+        property var previous: null
+        property var activeView: null
+        function cancelWrite() {
+            if (writer.running) writer.terminateCommand(100)
+            restore()
+        }
+        Connections {
+            target: mathAction.activeView
+            ignoreUnknownSignals: true
+            function onVisibleChanged() { if (target && !target.visible) mathAction.cancelWrite() }
+            function onPortraitChanged() { mathAction.cancelWrite() }
+            function onSceneControllerChanged() { mathAction.cancelWrite() }
+        }
+        width: confirmWrite ? 248 : 128
+        height: 76
+        radius: 10
+        border.width: 2
+        color: tap.pressed ? "black" : "white"
+        z: reMathMenu.z + 1
+        visible: reMathMenu.visible && !writer.running
+        x: Math.max(0, Math.min(parent.width - width, reMathMenu.x + reMathMenu.width - width))
+        y: reMathMenu.y >= height + 12 ? reMathMenu.y - height - 12 : reMathMenu.y + reMathMenu.height + 12
+        onVisibleChanged: { if (!visible) confirmWrite = false }
+        Text {
+            anchors.centerIn: parent
+            text: mathAction.confirmWrite ? "Write 42 at center" : "Math"
+            font.pixelSize: 26
+            color: tap.pressed ? "white" : "black"
+        }
+        Timer {
+            id: timeout
+            interval: 5000
+            onTriggered: { mathAction.confirmWrite = false }
+        }
+        MouseArea {
+            id: tap
+            anchors.fill: parent
+            onClicked: { mathAction.choose() }
+        }
+        function restore() {
+            activeView = null
+            if (pen && previous) {
+                if (pen.lineTool === 15) pen.lineTool = previous[0]
+                if (pen.gestureMode === 1) pen.gestureMode = previous[1]
+            }
+            previous = null
+            pen = null
+        }
+        function choose() {
+            if (!visible || previous || writer.running) return
+            if (!confirmWrite) {
+                confirmWrite = true
+                timeout.restart()
+                return
+            }
+            confirmWrite = false
+            var view = reMathMenu.parent
+            while (view && !(view.penHandler && view.sceneController)) view = view.parent
+            if (!view || view.portrait !== true || view.penHandler.lineTool !== 11 ||
+                view.penHandler.gestureMode !== 6 || typeof view.sceneController.clearSelectedItems !== "function") {
+                console.warn("reMath refused: unknown view, orientation or tool")
+                return
+            }
+            var check = JSON.parse(guard.executeCommand("/home/root/remath/control", ["check"]))
+            if (check.stdout.trim() !== "ready") {
+                console.warn("reMath not armed", check.stderr)
+                return
+            }
+            activeView = view
+            pen = view.penHandler
+            previous = [pen.lineTool, pen.gestureMode]
+            try {
+                view.sceneController.clearSelectedItems()
+                if (!activeView || !view.visible || !view.portrait) { restore(); return }
+                pen.lineTool = 15
+                pen.gestureMode = 1
+                if (pen.lineTool !== 15 || pen.gestureMode !== 1 || !writer.startCommand(500))
+                    restore()
+            } catch (error) {
+                restore()
+                console.warn("reMath failed", error)
+            }
+        }
+        CommandExecutor { id: guard }
+        AsyncCommandExecutor {
+            id: writer
+            command: "/home/root/remath/control"
+            arguments: ["write"]
+            onRunningChanged: { if (!running) mathAction.restore() }
+            onExitCodeChanged: { console.log("reMath exit", exitCode) }
+        }
+        Component.onDestruction: { cancelWrite() }
+    }
+}
+property Timer reMathInit: Timer {
+    interval: 1
+    running: true
+    onTriggered: {
+        if (reMathMenu.parent && String(reMathMenu).indexOf("SelectionContextualMenu") >= 0)
+            reMathFactory.createObject(reMathMenu.parent)
+    }
+}

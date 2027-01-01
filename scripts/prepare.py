@@ -1,0 +1,41 @@
+"""Generate a local patch from the device's QMLDiff table."""
+from pathlib import Path
+import re
+import struct
+import sys
+
+def entries(data):
+    while data:
+        key, size = struct.unpack_from(">QI", data)
+        if size > len(data)-12:
+            raise ValueError("truncated hashtab")
+        yield key, bytes(data[12:12+size])
+        data = data[12+size:]
+
+def prepare(table, root="?#root"):
+    if root != "?#root" and not re.fullmatch(r"[A-Z][A-Za-z0-9_]*", root):
+        raise ValueError("Expected QML root type")
+    versions = [v.decode() for k,v in entries(memoryview(table)) if k == 17607111715072197239]
+    if len(versions) != 1 or not re.fullmatch(r"3[.]29[.]\d+([.]\d+)*", versions[0]):
+        raise ValueError("Need a versioned 3.29.x XOVI hashtab")
+    paths = [(k,v) for k,v in entries(memoryview(table))
+             if v.startswith(b"/") and v.endswith(b"/SelectionContextualMenu.qml")]
+    if len(paths) != 1:
+        raise ValueError(f"Expected one selection menu resource, found {len(paths)}")
+    key, path = paths[0]
+    print("Target", path.decode())
+    body = (Path(__file__).resolve().parents[1]/"src/menu.qmlpart").read_text()
+    return f"""VERSION "{versions[0]}"
+AFFECT [[{key}]]
+    IMPORT net.asivery.CommandExecutor 1.0
+    TRAVERSE {root}
+        LOCATE AFTER ALL
+        INSERT {{
+{body}
+        }}
+    END TRAVERSE
+END AFFECT
+"""
+
+if __name__ == "__main__":
+    Path(sys.argv[2]).write_text(prepare(Path(sys.argv[1]).read_bytes(), *sys.argv[3:]))
