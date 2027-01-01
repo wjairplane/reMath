@@ -9,12 +9,12 @@ This portable, unsigned utility installs the experimental reMath 42 trial on a r
 4. The official table builder stops xochitl temporarily. Leave USB connected, unlock the tablet if prompted and allow up to four minutes. If it fails, check the display and use Check device before retrying. Setup attempts to restart xochitl on failure.
 5. Click **Install** to prepare reMath from the device table. Approve enabling the bundled qt-command-executor only if you trust all your QML mods. It lets them run commands as root.
 6. Click **Start XOVI**. Wait for the tablet home screen. The app checks that xochitl loaded XOVI. After a reboot, use Start XOVI again. Restart UI alone cannot activate XOVI from stock. Stock UI or a reboot disables XOVI without deleting files.
-7. Optional hardware trial only. Open a disposable portrait notebook at default zoom with a clear center. Write near the top and lasso the sample. If Math appears, move the pen away, click Arm test and within 30 seconds tap Math then Prepare 42 with a finger. Select Ballpoint in the native toolbar and tap Write 42 at center within 20 seconds. Do not move, rotate or touch the tablet while it writes. Check that you can erase and move individual strokes. No math recognition is included yet.
+7. Optional hardware trial only. Open a disposable portrait notebook at default zoom with space below and to the right. Write near the top and lasso the sample. If Math appears, move the pen away, click Arm test and within 30 seconds tap Math then Preview with a finger. Select Ballpoint in the native toolbar. Verify the handwriting crop and the outlined space, then tap Write 42 in outlined area within 20 seconds. Cancel with × if either looks wrong. Do not move, rotate or touch the tablet while it writes. Check that you can erase and move individual strokes. No math recognition is included yet.
 8. To remove, finish writing, close notebooks, click Uninstall then Restart UI. This also disables the executor if enabled by this installer and still identical to the inactive copy. An executor already active before installation stays active. Other mods installed later may rely on it.
 
 ## Updating the writer
 
-If reMath is installed, close notebooks, click Install and approve the in-place menu and writer update. Use Restart UI if XOVI is active. Re-arm for each attempt. Writer logs shows recent reMath journal messages, including helper errors and cancellations. Exit -2 means the process ended abnormally. Exit 0 alone does not confirm that ink was saved.
+If reMath is installed, close notebooks, click Install and approve the in-place menu, control script and pen helper update. Use Restart UI if XOVI is active. Re-arm for each attempt. Writer logs shows recent reMath journal messages, including helper errors and cancellations. Exit -2 means the process ended abnormally. Exit 0 alone does not confirm that ink was saved.
 
 ## Requirements and recovery
 

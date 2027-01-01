@@ -241,7 +241,7 @@ grep -q '/home/root/xovi/xovi.so' "/proc/$pid/maps"`, nil); err != nil {
 			return "Cancelled.", nil
 		}
 		_, err := run(device+"./remath/control arm disposable", nil)
-		return "Armed for 30 seconds. Tap Math, Prepare 42, select Ballpoint, then tap Write 42 at center.", err
+		return "Armed for 30 seconds. Tap Math, Preview, then choose Ballpoint. Check the crop and outline before tapping Write 42.", err
 	case "Writer logs":
 		output, e := run(device+`journalctl -u xochitl -n 600 --no-pager | grep -i 'remath' | tail -10`, nil)
 		if e != nil {
@@ -273,20 +273,28 @@ grep -q '/home/root/xovi/xovi.so' "/proc/$pid/maps"`, nil); err != nil {
 	}
 	summary := fmt.Sprintf("reMarkable 2   |   OS %s\r\nXOVI executor %s   |   reMath %s", fields[0], fields[1], fields[2])
 	if fields[2] != "absent" {
-		if !ask(summary + "\nUpdate only the reMath menu and writer? Close notebooks and finish syncing first.") {
+		if !ask(summary + "\nUpdate the reMath menu, writer and pen helper for selection placement? Close notebooks and finish syncing first.") {
 			return "Cancelled.", nil
 		}
+		payload, err := bundle(table, qmd)
+		if err != nil {
+			return "", err
+		}
 		_, e = run(device+`
+umask 077
 dir=xovi/exthome/qt-resource-rebuilder
 test -f "$dir/remath.qmd" && test -x remath/control && test -x remath/pen || exit 1
-tmp=$(mktemp "$dir/.remath.XXXXXX")
-trap 'rm -f "$tmp"' EXIT
-cat > "$tmp"
-test "$(wc -c < "$tmp")" -eq `+strconv.Itoa(len(qmd))+` || exit 1
-grep -Fxq "VERSION \"$(cat remath/.installed)\"" "$tmp" || exit 1
+stage=$(mktemp -d /home/root/remath-update.XXXXXX)
+trap 'rm -f "$stage/pen" "$stage/control" "$stage/remath.qmd" "$stage/hashtab"; rmdir "$stage"' EXIT
+tar -xf - -C "$stage"
+cmp -s "$dir/hashtab" "$stage/hashtab" || exit 1
+grep -Fxq "VERSION \"$(cat remath/.installed)\"" "$stage/remath.qmd" || exit 1
+chmod 700 "$stage/pen" "$stage/control"
 rm -f remath/armed
-mv -f "$tmp" "$dir/remath.qmd"
-`, []byte(qmd))
+mv -f "$stage/pen" remath/pen
+mv -f "$stage/control" remath/control
+mv -f "$stage/remath.qmd" "$dir/remath.qmd"
+`, payload)
 		return "Writer updated. Click Restart UI if XOVI is running, otherwise Start XOVI.", e
 	}
 	allow := "no"

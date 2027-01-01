@@ -51,7 +51,17 @@ static void frame(void) {
     if (fd >= 0) usleep(5000);
 }
 
+static int left = 642, top = 890;
+
+static int coordinate(const char *s, int low, int high) {
+    if (!*s || strlen(s)>4 || strspn(s,"0123456789")!=strlen(s)) return -1;
+    int n=atoi(s);
+    return n>=low && n<=high ? n : -1;
+}
+
 static void position(int x, int y) {
+    x += left - 642;
+    y += top - 890;
     // Portrait, 1404 x 1872. The physical sensor is rotated by 270 degrees.
     event(EV_ABS,ABS_X,(1871-y)*20966/1871);
     event(EV_ABS,ABS_Y,x*15725/1403);
@@ -89,8 +99,12 @@ static void stroke(const Point *p, int n) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 2) return 2;
-    if (!strcmp(argv[1],"--probe")) {
+    if (argc == 4) {
+        left = coordinate(argv[2], 140, 1140);
+        top = coordinate(argv[3], 140, 1640);
+        if (left < 0 || top < 0) return 2;
+    } else if (argc != 2) return 2;
+    if (argc == 2 && !strcmp(argv[1],"--probe")) {
         fd=open("/dev/input/event1",O_RDONLY|O_NONBLOCK|O_NOFOLLOW|O_CLOEXEC);
         if (fd<0 || !ready()) {
             fputs("Check event1 capabilities and move the pen away\n",stderr);
@@ -99,7 +113,7 @@ int main(int argc, char **argv) {
         puts("Digitizer capabilities match");
         return 0;
     }
-    if (!strcmp(argv[1],"--write-42")) {
+    if (argc == 4 && !strcmp(argv[1],"--write-42")) {
         struct stat s;
         if (lstat(TICKET,&s) || !S_ISREG(s.st_mode) || s.st_uid ||
             time(NULL)<s.st_mtime || time(NULL)-s.st_mtime>30 || unlink(TICKET)) {

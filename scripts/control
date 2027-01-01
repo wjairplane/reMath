@@ -40,7 +40,7 @@ case "${1:-}" in
         cp remath.qmd "$patch"
         trap - EXIT
         ;;
-    arm|check|write)
+    arm|check|place)
         [ "$(cat "$home/.installed")" = "$version" ] || fail "Firmware changed"
         case "$1" in
             arm) [ "${2:-}" = disposable ] || fail "Use arm disposable"
@@ -48,7 +48,8 @@ case "${1:-}" in
                  touch "$home/armed" ;;
             check) [ -f "$home/armed" ] && [ $(($(date +%s)-$(stat -c %Y "$home/armed"))) -le 30 ] || fail "Not armed"
                    echo ready ;;
-            write) exec "$home/pen" --write-42 ;;
+            place) [ "$#" = 3 ] || fail "Need X Y coordinates"
+                   exec "$home/pen" --write-42 "$2" "$3" ;;
         esac ;;
-    *) fail "Expected install, arm disposable, check, write or uninstall" ;;
+    *) fail "Expected install, arm disposable, check, place or uninstall" ;;
 esac

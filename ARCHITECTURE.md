@@ -1,4 +1,12 @@
-# Milestone 1 engineering notes
+# Milestone 2 engineering notes
+
+## Selection and placement
+
+At Preview, the QML action walks up from the menu to obtain viewSelectionRect, snapshots the view-pixel bounds and logs sceneSelectionRect and item count when exposed. No menu geometry is used as a substitute. Only an unrotated portrait document with an identity mapping to the 1404 × 1872 screen is accepted. A nominal Rot270 sensor transform maps display (x,y) to ((1871−y) × 20966/1871, x × 15725/1403). The C helper enforces a conservative inner rectangle and requires explicit coordinates. The extents of the three test strokes are 122 × 90 pixels.
+
+After the user selects Ballpoint, the writer waits 240 ms for the selection furniture to disappear. Qt grabToImage supplies a temporary in-memory frame. A Canvas reads the bounding rectangle into an aspect-preserving preview of up to 252 × 100 pixels and builds a binary mask. This extracts visible pixels, including any underlying page content. It cannot distinguish individual selected strokes, order, pressure or time. No captures are written to the tablet filesystem or sent over SSH. Logs contain coordinates and ink counts.
+
+The first candidate starts 44 pixels below the selection, aligned to its left edge within the safe margins. A second candidate sits 44 pixels to the right. Opaque light pixels are required across the padded test area. Faint ink, page edges and unseen layers can evade this heuristic. Only a finger confirmation authorizes the second capture. It must match the first mask and the chosen area must still be clear. No automatic relocation occurs after confirmation. Available viewport and page fields are compared, but undocumented fields can be absent. A matching mask cannot prove document identity. No capture runs during pen injection.
 
 ## Boundary of the experiment
 

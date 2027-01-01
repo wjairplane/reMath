@@ -1,8 +1,10 @@
 # reMath
 
-An experimental XOVI modification for the **stock reMarkable 2 notebook**. Milestone 1 tests one question. Can a native lasso action put an editable **42** on the page through the tablet’s existing pen input?
+An experimental XOVI modification for the **stock reMarkable 2 notebook**. Milestone 2 reads the lasso bounds, shows a crop of the rendered handwriting and places three test strokes spelling **42** below the selection or to its right. Recognition and calculation come later.
 
-**Hardware status — unverified on 3.29.x.** Tested on a synthetic Qt menu and in ARM emulation. No tablet, firmware image or device hashtab was available. No recognition or calculation yet. The test writes three strokes near the physical screen center, independent of selection bounds. Never use this build in a valued notebook. It cannot verify document or page identity, free space, zoom, pan, layer or concurrent input.
+**Device status.** The user confirmed the Math button and fixed-position Writer v4 trial on their tablet. The new selection and placement flow has passed desktop Qt and ARM emulation tests only. Start in a disposable portrait notebook, with a plain white page, normal zoom and no scrolling. It requires a full 1404 × 1872 view. The visible rectangle may include nearby marks, PDF content and other layers. Ordered stroke data and precise page identity are still unverified.
+
+**Upgrading from Writer v4.** Close notebooks, finish syncing, then use Install in the new Windows app to update the helper, control script and menu together. Click Restart UI if XOVI is active, or Start XOVI after a reboot. Do not mix old and new package files. To revert, uninstall reMath first, then install the previous package built from commit 3fc562c.
 
 ## Windows setup
 
@@ -25,7 +27,7 @@ python -B tests/test.py
 QEMU_ARM=qemu-arm python -B tests/test.py
 ```
 
-Inspect `build/42.svg` reconstructed from the event stream. The runtime package is `build/reMath-armv7.tar.gz`. Extract it into a fresh directory on the computer before following the instructions below. The build targets static ARMv7 hard float, Cortex-A7. No tablet SDK or Python on the tablet is needed.
+Inspect the synthetic Qt screen in `build/selection-preview.png` and `build/42.svg` reconstructed from the event stream. The runtime package is `build/reMath-armv7.tar.gz`. Extract it into a fresh directory on the computer before following the instructions below. The build targets static ARMv7 hard float, Cortex-A7. No tablet SDK or Python on the tablet is needed.
 
 ## Test installation
 
@@ -50,13 +52,13 @@ cd /home/root && rmdir remath-stage
 systemctl restart xochitl
 ```
 
-3. Use a new disposable portrait notebook, normal zoom, no scrolling, blank center, unlocked layer. Write a short sample at the top and lasso it. Verify **Math** appears beside the native actions. If it does not, stop and check logs. Move the stylus away. From SSH authorize one attempt
+3. Use a new disposable portrait notebook, normal zoom, no scrolling, unlocked layer, blank space below and to the right. Write a short sample at the top and lasso it. Verify **Math** appears beside the native actions. If it does not, stop and check logs. Move the stylus away. From SSH authorize one attempt
 
 ```sh
 /home/root/remath/control arm disposable
 ```
 
-4. Within 30 seconds **use a finger** to tap Math then **Prepare 42** within five seconds. Select Ballpoint from the tablet toolbar and tap **Write 42 at center** within 20 seconds. Keep hands and pen away until finished. Do not navigate, rotate, switch tools or touch the page during the write. The permit is consumed even if the final digitizer check fails. If the tool looks wrong, manually select a pen again.
+4. Within 30 seconds **use a finger** to tap **Math** then **Preview** within five seconds. Select Ballpoint from the tablet toolbar. Check the crop and the outlined destination. Tap **Write 42 in outlined area** only if both look correct. Tap × to cancel or wait 20 seconds. Keep hands and pen away until finished. Do not navigate, rotate, switch tools or touch the page during the write. The permit is consumed even if the final digitizer check fails. If the tool looks wrong, manually select a pen again.
 5. Record firmware build and results. Confirm original ink intact, lasso/move/resize, erasing individual strokes, copy/paste, undo/redo (possibly per stroke), layer visibility, reopen after saving, PDF export and normal sync on a second client. A visible 42 alone does not establish persistence.
 
 ## Recovery and removal
@@ -71,13 +73,14 @@ systemctl restart xochitl
 If xochitl fails to launch, remove only /home/root/xovi/exthome/qt-resource-rebuilder/remath.qmd over SSH and restart xochitl. Run uninstall to remove remaining installed files. This leaves user ink, XOVI and its dependencies unchanged.
 
 - **No button** — inspect `journalctl -u xochitl -n 200` for QMLDiff, CommandExecutor and reMath errors. The patch assumes SelectionContextualMenu.qml has an object with id root. If the actual top-level type is known, pass that type as the final argument to prepare.py instead of relying on this selector. Do not guess or reuse another firmware’s patch.
+- **No preview or wrong crop** — cancel. Check Writer logs for selection, view, crop and refusal messages. A blank capture can mean the document renderer omits ink. Do not proceed with an inaccurate preview.
 - **No strokes** — inspect the same log. Exit 3 indicates a missing/expired permit, 4 a busy or incompatible digitizer, 5 interrupted or failed output. Check `/home/root/remath/pen --probe` with stylus away. Do not redirect writes to other input devices.
 - **Wrong placement, joined strokes or lasso gestures** — stop testing. Save the exact OS build, tool state and observations. Uninstall before firmware updates.
 
 ## Roadmap
 
-1. Verify this disposable-page trial on real 3.29 hardware.
-2. Bind each request to document/page/layer and viewport state. Extract lasso samples and calibrate placement across zoom, scroll, rotation, page edges and existing ink.
+1. Preserve the user-tested manual pen workflow and verify persistence, layer behavior, export and sync.
+2. Validate the crop and placement on hardware. Investigate ordered stroke access, exact page identity and calibration across zoom, scroll and rotation.
 3. Add offline arithmetic recognition, correction and exact/numeric evaluation including roots and equations.
 4. Render mathematical layouts and optional personalized pressure-aware glyphs.
 5. Extend symbolic operations, variable dependencies and editable plots.

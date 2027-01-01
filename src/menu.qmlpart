@@ -17,7 +17,7 @@ property Component reMathFactory: Component {
         onVisibleChanged: { if (!visible) confirmWrite = false }
         Text {
             anchors.centerIn: parent
-            text: mathAction.confirmWrite ? "Prepare 42" : "Math"
+            text: mathAction.confirmWrite ? "Preview" : "Math"
             font.pixelSize: 26
             color: tap.pressed ? "white" : "black"
         }
@@ -46,6 +46,19 @@ property Component reMathFactory: Component {
                 console.warn("reMath refused: unknown view, orientation or tool")
                 return
             }
+            for (var k = 0; k < view.children.length; k++) {
+                if (view.children[k].objectName === "remathWriter") return
+            }
+            var handler = reMathMenu.parent
+            while (handler && !handler.viewSelectionRect) handler = handler.parent
+            var rect = handler && handler.viewSelectionRect
+            var count = handler && handler.controller ? handler.controller.selectionItemCount : view.sceneController.selectionItemCount
+            if (!rect || !(rect.width > 0 && rect.height > 0) || count === 0) {
+                console.warn("reMath missing selection bounds", count)
+                return
+            }
+            var bounds = Qt.rect(rect.x, rect.y, rect.width, rect.height)
+            console.log("reMath selection", count, bounds, handler.sceneSelectionRect)
             var check = JSON.parse(guard.executeCommand("/home/root/remath/control", ["check"]))
             if (check.stdout.trim() !== "ready") {
                 console.warn("reMath not armed", check.stderr)
@@ -58,7 +71,7 @@ property Component reMathFactory: Component {
                     console.warn("reMath using local writer")
                     pending = Qt.createQmlObject(__REMATH_WRITER__, view, "reMathWriter.qml")
                 }
-                pending.begin(view)
+                pending.begin(view, bounds)
             } catch (error) {
                 console.warn("reMath writer creation failed", error)
                 pending = null
