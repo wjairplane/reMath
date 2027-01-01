@@ -56,7 +56,7 @@ systemctl restart xochitl
 /home/root/remath/control arm disposable
 ```
 
-4. Within 30 seconds **use a finger** to tap Math then **Write 42 at center** within five seconds. Keep hands and pen away until finished. Do not navigate, rotate, switch tools or touch the page during the write. The permit is consumed even if the final digitizer check fails. If the tool looks wrong, manually select a pen again.
+4. Within 30 seconds **use a finger** to tap Math then **Prepare 42** within five seconds. Select Ballpoint from the tablet toolbar and tap **Write 42 at center** within 20 seconds. Keep hands and pen away until finished. Do not navigate, rotate, switch tools or touch the page during the write. The permit is consumed even if the final digitizer check fails. If the tool looks wrong, manually select a pen again.
 5. Record firmware build and results. Confirm original ink intact, lasso/move/resize, erasing individual strokes, copy/paste, undo/redo (possibly per stroke), layer visibility, reopen after saving, PDF export and normal sync on a second client. A visible 42 alone does not establish persistence.
 
 ## Recovery and removal

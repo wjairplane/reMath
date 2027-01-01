@@ -105,9 +105,24 @@ for portrait in [False, True]:
     assert QMetaObject.invokeMethod(button,"choose")
     assert root.property("writes") == 0
     assert QMetaObject.invokeMethod(button,"choose")
-    QTest.qWait(220)
-    assert root.property("writes") == root.property("clears") == int(portrait)
+    QTest.qWait(40)
+    assert root.property("writes") == root.property("clears") == 0
     assert root.property("penHandler").property("lineTool") == 11
+    if portrait:
+        job = root.findChild(QObject, "remathWriter")
+        assert job and job.property("visible")
+        assert QMetaObject.invokeMethod(job, "confirm")
+        assert job.property("waiting")
+        # Only the mock native toolbar changes the tool and unloads the lasso.
+        root.setProperty("toolbarTool", 15)
+        root.setProperty("toolbarGesture", 1)
+        assert QMetaObject.invokeMethod(root.property("sceneController"),"clearSelectedItems")
+        QTest.qWait(160)
+        assert root.property("writes") == 0
+        assert QMetaObject.invokeMethod(job, "confirm")
+        QTest.qWait(220)
+        assert root.property("writes") == 1
+        assert root.property("penHandler").property("lineTool") == 15
 print("Qt menu passed")
 
 # Synthetic toolbar values distinguish both eraser transitions from the lasso.
@@ -120,14 +135,22 @@ def check_toolbar(document):
         assert actual == (tool, gesture), (actual, (tool, gesture))
 
 check_toolbar(root)
-cancelled = component.create()
-QTest.qWait(40)
-button = cancelled.findChild(QObject, "remathAction")
-for _ in range(2):
-    assert QMetaObject.invokeMethod(button, "choose")
-assert cancelled.property("penHandler").property("lineTool") == 15
-cancelled.setProperty("portrait", False)
-QTest.qWait(180)
-assert cancelled.property("writes") == 0
-check_toolbar(cancelled)
+for change in ("rotation", "eraser"):
+    cancelled = component.create()
+    QTest.qWait(40)
+    button = cancelled.findChild(QObject, "remathAction")
+    for _ in range(2):
+        assert QMetaObject.invokeMethod(button, "choose")
+    assert cancelled.property("penHandler").property("lineTool") == 11
+    cancelled.setProperty("toolbarTool", 15)
+    cancelled.setProperty("toolbarGesture", 1)
+    assert QMetaObject.invokeMethod(cancelled.findChild(QObject, "remathWriter"), "confirm")
+    if change == "rotation":
+        cancelled.setProperty("portrait", False)
+    else:
+        cancelled.setProperty("toolbarTool", 31)
+        cancelled.setProperty("toolbarGesture", 7)
+    QTest.qWait(180)
+    assert cancelled.property("writes") == 0
+    check_toolbar(cancelled)
 print("Toolbar bindings preserved after writing and cancellation")

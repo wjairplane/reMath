@@ -17,7 +17,7 @@ property Component reMathFactory: Component {
         onVisibleChanged: { if (!visible) confirmWrite = false }
         Text {
             anchors.centerIn: parent
-            text: mathAction.confirmWrite ? "Write 42 at center" : "Math"
+            text: mathAction.confirmWrite ? "Prepare 42" : "Math"
             font.pixelSize: 26
             color: tap.pressed ? "white" : "black"
         }
@@ -42,7 +42,7 @@ property Component reMathFactory: Component {
             var view = reMathMenu.parent
             while (view && !(view.penHandler && view.sceneController)) view = view.parent
             if (!view || view.portrait !== true || view.penHandler.lineTool !== 11 ||
-                view.penHandler.gestureMode !== 6 || typeof view.sceneController.clearSelectedItems !== "function") {
+                view.penHandler.gestureMode !== 6) {
                 console.warn("reMath refused: unknown view, orientation or tool")
                 return
             }

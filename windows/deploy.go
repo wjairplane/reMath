@@ -241,7 +241,7 @@ grep -q '/home/root/xovi/xovi.so' "/proc/$pid/maps"`, nil); err != nil {
 			return "Cancelled.", nil
 		}
 		_, err := run(device+"./remath/control arm disposable", nil)
-		return "Armed for 30 seconds. Tap Math, then Write 42 with a finger.", err
+		return "Armed for 30 seconds. Tap Math, Prepare 42, select Ballpoint, then tap Write 42 at center.", err
 	case "Writer logs":
 		output, e := run(device+`journalctl -u xochitl -n 600 --no-pager | grep -i 'remath' | tail -10`, nil)
 		if e != nil {
