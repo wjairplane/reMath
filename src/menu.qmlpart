@@ -17,7 +17,7 @@ property Component reMathFactory: Component {
         onVisibleChanged: { if (!visible) confirmWrite = false }
         Text {
             anchors.centerIn: parent
-            text: mathAction.confirmWrite ? "Placement" : "Math"
+            text: mathAction.confirmWrite ? "Calculate" : "Math"
             font.pixelSize: 26
             color: tap.pressed ? "white" : "black"
         }
@@ -60,6 +60,14 @@ property Component reMathFactory: Component {
             var bounds = Qt.rect(rect.x, rect.y, rect.width, rect.height)
             console.log("reMath selection", count, bounds, handler.sceneSelectionRect)
             var check = JSON.parse(guard.executeCommand("/home/root/remath/control", ["check"]))
+            var armed = check.stdout.trim() === "ready"
+            var reading = ""
+            if (armed) {
+                var args = ["recognize",String(Math.round(bounds.x)),String(Math.round(bounds.y)),
+                            String(Math.round(bounds.width)),String(Math.round(bounds.height)),String(count || 0)]
+                var reply = JSON.parse(guard.executeCommand("/home/root/remath/control", args))
+                reading = reply.stdout.trim()
+            }
             try {
                 if (typeof view.reMathCreateWriter === "function")
                     pending = view.reMathCreateWriter(view)
@@ -67,7 +75,7 @@ property Component reMathFactory: Component {
                     console.warn("reMath using local writer")
                     pending = Qt.createQmlObject(__REMATH_WRITER__, view, "reMathWriter.qml")
                 }
-                pending.begin(view, bounds, check.stdout.trim() === "ready")
+                pending.begin(view, bounds, armed, reading)
             } catch (error) {
                 console.warn("reMath writer creation failed", error)
                 pending = null

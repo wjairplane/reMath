@@ -1,6 +1,6 @@
 # reMath Setup for Windows x64
 
-This portable, unsigned utility installs the experimental reMath 42 trial on a reMarkable 2 with firmware 3.29.x. It needs no Windows administrator privileges, Python or WSL to run. Extract the ZIP and open reMath-Setup.exe. Only run builds from sources you trust.
+This portable, unsigned utility installs the experimental reMath arithmetic trial on a reMarkable 2 with firmware 3.29.x. It needs no Windows administrator privileges, Python or WSL to run. Extract the ZIP and open reMath-Setup.exe. Only run builds from sources you trust.
 
 1. Back up your tablet, let sync finish and close notebooks. Use USB or trusted local Wi-Fi. The USB IP is usually 10.11.99.1. Find your tablet SSH password in Settings under Help, About or Copyrights and licenses. Your account password will not work.
 2. Enter the IP and SSH password. Click Check device. Verify the SSH host fingerprint against a trusted SSH client or an existing trusted record before approving. The app remembers the key per IP only until you close it. A changed key during this session blocks connection. The app does not save your password, send it to a third party or use a command-line password.
@@ -9,13 +9,13 @@ This portable, unsigned utility installs the experimental reMath 42 trial on a r
 4. The official table builder stops xochitl temporarily. Leave USB connected, unlock the tablet if prompted and allow up to four minutes. If it fails, check the display and use Check device before retrying. Setup attempts to restart xochitl on failure.
 5. Click **Install** to prepare reMath from the device table. Approve enabling the bundled qt-command-executor only if you trust all your QML mods. It lets them run commands as root.
 6. Click **Start XOVI**. Wait for the tablet home screen. The app checks that xochitl loaded XOVI. After a reboot, use Start XOVI again. Restart UI alone cannot activate XOVI from stock. Stock UI or a reboot disables XOVI without deleting files.
-7. Test the outline first. Leave Arm test off. Lasso a sample in a disposable portrait notebook at normal zoom, tap Math then Placement, and verify the box before dismissing with ×. There is no screen capture or automatic check for other ink. If you see Preview instead, stop and check which version is running. If the tablet UI restarts, return to Stock UI.
-8. Optional writing trial only after verifying stability. Arm test, lasso again, tap Math then Placement, select Ballpoint and confirm only if the destination is empty. Keep hands away until finished.
+7. Open a disposable portrait notebook at normal zoom. With your stylus away, click **Record math** and confirm. For up to 60 seconds reMath reads all pen contacts on the tablet in memory. Do not enter private information. Stop cancels the pending recording and write permission. Closing the Windows app does not cancel the tablet timer.
+8. Write a fresh, spaced-out 2 + 3. Keep the page still. Lasso the expression and tap Math → Calculate with a finger. Check the transcription and result. Tap Edit to fix any mistakes, then Done. Choose Ballpoint manually and tap Write 5 only if the outline is empty. Keep the stylus away. The panel expires after 45 seconds. The original 60-second write permit still applies. To start another session without Windows, lasso a sample when no permit is active and use Math → Calculate → Record next expression.
 9. To remove, finish writing, close notebooks, click Uninstall then Restart UI. This also disables the executor if enabled by this installer and still identical to the inactive copy. An executor already active before installation stays active. Other mods installed later may rely on it.
 
 ## Updating the writer
 
-If reMath is installed, close notebooks, click Install and approve the in-place menu, control script and pen helper update. Use Restart UI if XOVI is active. Re-arm for each attempt. Writer logs shows recent reMath journal messages, including helper errors and cancellations. Exit -2 means the process ended abnormally. Exit 0 alone does not confirm that ink was saved.
+If reMath is installed, close notebooks, click Install and approve the in-place menu, control script and pen helper update. Use Restart UI if XOVI is active. Start recording before each new expression. Old ink is unavailable. The recognizer is experimental and only supports spaced single-line digits, decimal points and simple arithmetic. Division uses a slash. Results are rounded to four decimals and must fit eight characters. Writer logs shows recent reMath journal messages, including helper errors and cancellations. Exit -2 means the process ended abnormally. Exit 0 alone does not confirm that ink was saved.
 
 ## Requirements and recovery
 

@@ -91,7 +91,7 @@ scene = (out/"applied/qml/DocumentView.qml").read_text().replace("import net.asi
 for name,content in {
     "SelectionContextualMenu": source,
     "CommandExecutor": """Item {
-        function executeCommand(cmd, args) { return JSON.stringify({stdout: parent.parent.parent.armed ? "ready" : ""}) }
+        function executeCommand(cmd, args) { return JSON.stringify({stdout: args[0]==="arm" ? "recording" : args[0]==="recognize" ? "2+3" : (parent.parent.parent.armed ? "ready" : "")}) }
     }
 """,
     "AsyncCommandExecutor": """Item {
@@ -151,13 +151,29 @@ for portrait in [False, True]:
         assert QMetaObject.invokeMethod(root.property("sceneController"),"clearSelectedItems")
         QTest.qWait(600)
         assert job.property("authorized")
+        assert job.property("expression")=="2+3" and job.property("answer")=="5"
+        for expression,answer in [("4*5","20"),("9-6","3"),("8/2","4"),("10+7","17"),
+                ("1.5+2","3.5"),("3-12","-9"),("1/3","0.3333"),("2+3*4","14"),
+                ("(2+3)*4","20"),("-2*-5","10"),("1/0",""),("5+",""),("()",""),
+                ("2?3",""),("99999999+1",""),("1/1000000","")]:
+            job.setProperty("expression",expression)
+            assert job.property("answer")==answer,(expression,job.property("answer"))
+        assert QMetaObject.invokeMethod(job, "confirm")
+        assert job.property("waiting")
+        job.setProperty("editing",True)
+        from PySide6.QtCore import Q_ARG
+        for key in ["Clear","2","+","4","⌫","3","Done"]:
+            assert QMetaObject.invokeMethod(job,"keyPress",Q_ARG("QVariant",key))
+        assert job.property("expression")=="2+3" and not job.property("editing")
+        assert job.property("answer")=="5"
+        QTest.qWait(60)
         screen=windows[0].grabWindow()
         assert screen.save("build/selection-preview.png")
         assert screen.pixelColor(341,570).lightness()<100, "missing output outline"
         assert root.property("writes") == 0
         assert QMetaObject.invokeMethod(job, "confirm")
         QTest.qWait(600)
-        assert root.property("sent") == "place,350,544", root.property("sent")
+        assert root.property("sent") == "answer,350,544,5", root.property("sent")
         assert root.property("writes") == 1
         assert root.property("penHandler").property("lineTool") == 15
 print("Qt menu passed")
@@ -209,6 +225,10 @@ for rect,target in [
     assert writer and not writer.property("authorized")
     if target:
         assert (writer.property("answerX"),writer.property("answerY"))==target
+        QMetaObject.invokeMethod(writer,"startNext")
+        assert writer.property("recordPrompt") and not writer.property("recording")
+        QMetaObject.invokeMethod(writer,"startNext")
+        assert writer.property("recording") and not writer.property("authorized")
     else:
         assert writer.property("failure")
     doc.setProperty("toolbarTool",15)

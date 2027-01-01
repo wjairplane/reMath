@@ -14,7 +14,8 @@ if [ "${1:-}" = uninstall ]; then
      if cmp -s "$mod" "$inactive"; then rm -f "$mod"; fi
      rm -f "$home/.enabled-executor"
     fi
-    rm -f "$patch" "$home/armed" "$home/pen" "$home/control" "$home/.installed"
+    "$home/pen" --stop >/dev/null 2>&1 || true
+    rm -f "$home/ink.sock" "$patch" "$home/armed" "$home/pen" "$home/control" "$home/.installed"
     rmdir "$home"
     exit
 fi
@@ -40,16 +41,26 @@ case "${1:-}" in
         cp remath.qmd "$patch"
         trap - EXIT
         ;;
-    arm|check|place)
+    arm|check|recognize|answer|stop)
         [ "$(cat "$home/.installed")" = "$version" ] || fail "Firmware changed"
         case "$1" in
             arm) [ "${2:-}" = disposable ] || fail "Use arm disposable"
                  "$home/pen" --probe
-                 touch "$home/armed" ;;
-            check) [ -f "$home/armed" ] && [ $(($(date +%s)-$(stat -c %Y "$home/armed"))) -le 30 ] || fail "Not armed"
+                 "$home/pen" --stop >/dev/null 2>&1 || true
+                 rm -f "$home/armed" "$home/ink.sock"
+                 "$home/pen" --record || fail "Cannot start digitizer reader"
+                 touch "$home/armed"
+                 echo recording ;;
+            stop) "$home/pen" --stop >/dev/null 2>&1 || true
+                  rm -f "$home/armed" "$home/ink.sock" ;;
+            check) [ -f "$home/armed" ] && [ $(($(date +%s)-$(stat -c %Y "$home/armed"))) -le 60 ] || fail "Not armed"
                    echo ready ;;
-            place) [ "$#" = 3 ] || fail "Need X Y coordinates"
-                   exec "$home/pen" --write-42 "$2" "$3" ;;
+            recognize) [ "$#" = 6 ] || fail "Need bounds and item count"
+                       shift
+                       exec "$home/pen" --recognize "$@" ;;
+            answer) [ "$#" = 4 ] || fail "Need X Y and result"
+                    [ ! -S "$home/ink.sock" ] || fail "Finish recording before writing"
+                    exec "$home/pen" --answer "$2" "$3" "$4" ;;
         esac ;;
-    *) fail "Expected install, arm disposable, check, place or uninstall" ;;
+    *) fail "Expected install, arm disposable, check, recognize, answer, stop or uninstall" ;;
 esac

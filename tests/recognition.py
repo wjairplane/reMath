@@ -1,0 +1,87 @@
+"""Replay independent stylus traces, including an enclosing lasso, without a tablet."""
+import os
+import struct
+import subprocess as sp
+import tempfile
+from pathlib import Path
+from time import sleep
+
+# Points manually drawn in a 40 by 60 box, with a gap between symbols.
+chars = {
+    "0":[[(17,1),(6,7),(1,23),(2,42),(8,55),(22,60),(36,49),(40,27),(35,7),(19,1)]],
+    "1":[[(12,14),(22,2),(21,59)]],
+    "2":[[(0,10),(6,3),(15,0),(28,2),(36,10),(36,18),(28,28),(2,57),(39,56)]],
+    "3":[[(0,6),(14,0),(27,2),(36,12),(32,22),(20,29),(32,32),(39,44),(33,54),(18,60),(2,55)]],
+    "4":[[(27,0),(0,42),(39,40)],[(28,0),(28,60)]],
+    "5":[[(39,0),(5,1),(2,28),(17,22),(32,25),(40,39),(31,54),(15,59),(0,54)]],
+    "6":[[(34,0),(16,11),(5,24),(2,42),(10,56),(22,60),(36,54),(39,40),(32,31),(19,29),(4,38)]],
+    "7":[[(0,2),(38,1),(14,59)]],
+    "8":[[(20,29),(4,17),(5,7),(18,0),(32,4),(35,17),(19,30),(2,44),(9,57),(25,60),(39,51),(36,42),(20,29)]],
+    "9":[[(37,23),(25,31),(9,30),(1,18),(4,7),(15,1),(31,2),(39,12),(32,59)]],
+    "+":[[(0,30),(40,29)],[(21,10),(19,50)]],
+    "-":[[(2,31),(37,30)]],
+    "*":[[(0,10),(40,51)],[(38,10),(0,50)]],
+    "/":[[(39,0),(1,58)]],
+    ".":[[(12,57),(13,59)]]
+}
+
+def sample(expression):
+    lines = [[(x+300+60*i,y+450) for x,y in line]
+             for i,c in enumerate(expression) for line in chars[c]]
+    w=len(expression)*60-20
+    count=len(lines)
+    lines.append([(270,410),(340+w,411),(340+w,539),(265,540),(270,410)])
+    events=[]
+    for line in lines:
+        events.append((1,330,1))
+        for a,b in zip(line,line[1:]):
+            for j in range(11):
+                x,y=[int((u*(10-j)+v*j)/10) for u,v in zip(a,b)]
+                events.extend([(3,0,round((1871-y)*20966/1871)),
+                               (3,1,round(x*15725/1403)),(3,24,1100),(0,0,0)])
+        events.extend([(1,330,0),(3,24,0),(0,0,0)])
+    return events,["300","450",str(w),"60",str(count)]
+
+for expr in ["2+3","4*5","9-6","8/2","10+7","1.5+2","0123456789"]:
+    events,args=sample(expr)
+    data="".join("%d %d %d\n"%e for e in events)
+    for cmd in [["build/host"]]+([[os.environ["QEMU_ARM"],"build/pen"]] if os.getenv("QEMU_ARM") else []):
+        text=sp.check_output(cmd+["--replay"]+args,input=data,text=True).strip()
+        print(expr,text)
+        assert text==expr,(expr,text)
+for invalid in ("", "-", ".","-1-","1.2.3","1.00001","123456789","2+3"):
+    assert sp.run(["build/host","--simulate","211","272",invalid]).returncode==2
+for answer in ["5","-12","100.25","12345678","0.0001"]:
+    trace=sp.check_output(["build/host","--simulate","211","272",answer],text=True)
+    if os.getenv("QEMU_ARM"):
+        assert sp.check_output([os.environ["QEMU_ARM"],"build/pen","--simulate","211","272",answer],text=True)==trace
+    assert trace.count("\n1 330 1\n") == trace.count("\n1 330 0\n") >= len(answer)
+    for row in trace.splitlines():
+        t,c,v=map(int,row.split())
+        if t==3 and c==0: assert 271<=1871-v*1871/20966<=363
+        if t==3 and c==1: assert 210<=v*1403/15725<=334
+
+# Exercise fork, socket lifecycle and binary input_event decoding with a pipe.
+with tempfile.TemporaryDirectory() as d:
+    src=Path(d)/"mock.c"
+    binary=Path(d)/"mock"
+    src.write_text('#define main pen_main\n#include "pen.c"\n#undef main\nint main(void){return start_reader(dup(0));}\n')
+    flags=["cc","-Isrc",f'-DINK_SOCKET="{d}/ink.sock"']
+    sp.run(flags+[str(src),"-o",str(binary)],check=True)
+    client=Path(d)/"client"
+    sp.run(flags+["src/pen.c","-o",str(client)],check=True)
+    reader=sp.Popen([binary],stdin=sp.PIPE)
+    assert reader.wait(timeout=2)==0
+    events,args=sample("2+3")
+    reader.stdin.write(b"".join(struct.pack("@llHHi",0,0,*e) for e in events))
+    reader.stdin.flush()
+    sleep(.1)
+    assert sp.check_output([client,"--recognize"]+args,text=True).strip()=="2+3"
+    reader.stdin.close()
+    assert not (Path(d)/"ink.sock").exists()
+    reader=sp.Popen([binary],stdin=sp.PIPE)
+    assert reader.wait(timeout=2)==0
+    sp.run([client,"--stop"],check=True)
+    reader.stdin.close()
+    assert not (Path(d)/"ink.sock").exists()
+print("Recognition, output geometry and one-shot reader passed")

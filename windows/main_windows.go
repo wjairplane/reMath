@@ -63,7 +63,7 @@ func main() {
 		return PushButton{Text: name, MinSize: Size{88, 34}, OnClicked: func() { start(name) }}
 	}
 	err := (MainWindow{
-		AssignTo: &window, Title: "reMath Setup — Placement only", MinSize: Size{590, 500},
+		AssignTo: &window, Title: "reMath Setup — Milestone 3", MinSize: Size{690, 500},
 		Font:   Font{Family: "Segoe UI", PointSize: 10},
 		Layout: VBox{Margins: Margins{24, 20, 24, 22}, Spacing: 12},
 		Children: []Widget{
@@ -79,7 +79,7 @@ func main() {
 					button("Check device"), button("Install dependencies"), button("Install"), button("Start XOVI"),
 				}},
 				Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{
-					button("Arm test"), button("Writer logs"), button("Restart UI"), button("Stock UI"), button("Uninstall"),
+					button("Record math"), button("Stop"), button("Writer logs"), button("Restart UI"), button("Stock UI"), button("Uninstall"),
 				}},
 			}},
 			TextEdit{AssignTo: &status, ReadOnly: true, VScroll: true, MinSize: Size{460, 98}, Text: "Connect your tablet and click Check device.\r\nThe password stays in memory only while this app is open."},

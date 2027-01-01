@@ -227,7 +227,7 @@ grep -q '/home/root/xovi/xovi.so' "/proc/$pid/maps"`, nil); err != nil {
 			if _, err = run(device+`pid=$(systemctl show xochitl -p MainPID --value)
 test "$pid" -gt 0 || exit 1
 if grep -q '/xovi[.]so' "/proc/$pid/maps"; then exit 1; else test "$?" = 1; fi`, nil); err != nil {
-				return "", errors.New("Could not confirm stock UI. Keep Arm test off and check for a separate XOVI starter.")
+				return "", errors.New("Could not confirm stock UI. Keep Record math off and check for a separate XOVI starter.")
 			}
 			return "Stock UI verified. XOVI is absent from the running xochitl process.", nil
 		}
@@ -244,12 +244,15 @@ if grep -q '/xovi[.]so' "/proc/$pid/maps"; then exit 1; else test "$?" = 1; fi`,
 		}
 		_, err := run(remove, nil)
 		return "Removed. Use Restart UI after closing notebooks.", err
-	case "Arm test":
-		if !ask("Only on a disposable portrait page with the center blank. Authorize one write for 30 seconds?") {
+	case "Record math":
+		if !ask("Use a disposable portrait page. Record all pen contacts on this tablet in memory until Calculate or 60 seconds, and authorize one confirmed answer? Do not enter private content during recording.") {
 			return "Cancelled.", nil
 		}
 		_, err := run(device+"./remath/control arm disposable", nil)
-		return "Armed for 30 seconds. Tap Math, Placement, then choose Ballpoint. Check the box is empty before writing.", err
+		return "Recording for up to 60 seconds. Write one expression now. Lasso with the pen, tap Math then Calculate, check the reading and choose Ballpoint.", err
+	case "Stop":
+		_, err := run(device+"./remath/control stop", nil)
+		return "Recording stopped and write permission cleared.", err
 	case "Writer logs":
 		output, e := run(device+`journalctl -u xochitl -n 600 --no-pager | grep -i 'remath' | tail -10`, nil)
 		if e != nil {
@@ -281,7 +284,7 @@ if grep -q '/xovi[.]so' "/proc/$pid/maps"; then exit 1; else test "$?" = 1; fi`,
 	}
 	summary := fmt.Sprintf("reMarkable 2   |   OS %s\r\nXOVI executor %s   |   reMath %s", fields[0], fields[1], fields[2])
 	if fields[2] != "absent" {
-		if !ask(summary + "\nUpdate the reMath menu, writer and pen helper for selection placement? Close notebooks and finish syncing first.") {
+		if !ask(summary + "\nUpdate the reMath menu, writer and pen helper for offline arithmetic? Close notebooks and finish syncing first.") {
 			return "Cancelled.", nil
 		}
 		payload, err := bundle(table, qmd)
@@ -298,7 +301,8 @@ tar -xf - -C "$stage"
 cmp -s "$dir/hashtab" "$stage/hashtab" || exit 1
 grep -Fxq "VERSION \"$(cat remath/.installed)\"" "$stage/remath.qmd" || exit 1
 chmod 700 "$stage/pen" "$stage/control"
-rm -f remath/armed
+./remath/pen --stop >/dev/null 2>&1 || true
+rm -f remath/armed remath/ink.sock
 mv -f "$stage/pen" remath/pen
 mv -f "$stage/control" remath/control
 mv -f "$stage/remath.qmd" "$dir/remath.qmd"

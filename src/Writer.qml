@@ -20,6 +20,83 @@ Item {
     property bool waiting: false
     readonly property bool ready: !!pen && pen.lineTool === 15 && pen.gestureMode === 1
 
+    property string expression: ""
+    property bool editing: false
+    property bool recordPrompt: false
+    property bool recording: false
+    CommandExecutor { id: commands }
+    function startNext() {
+        if (authorized || failure || done || recording || !valid()) return
+        if (!recordPrompt) { recordPrompt = true; return }
+        var r = JSON.parse(commands.executeCommand("/home/root/remath/control", ["arm","disposable"]))
+        if (r.stdout.trim().indexOf("recording") < 0) {
+            reject("Move pen away and retry")
+            return
+        }
+        recording = true
+        expiry.interval = 3500
+        expiry.restart()
+    }
+    readonly property string answer: calculate(expression)
+
+    // Bounded recursive descent. No execution of input as JavaScript.
+    function calculate(s) {
+        if (!s || s.length > 24) return ""
+        var i = 0
+        function atom() {
+            var c = s.charAt(i)
+            if (c === "-") { i++; return -atom() }
+            if (c === "(") {
+                i++
+                var a = sum()
+                if (s.charAt(i++) !== ")") return NaN
+                return a
+            }
+            var start = i
+            while (s.charAt(i) >= "0" && s.charAt(i) <= "9") i++
+            if (s.charAt(i) === ".") {
+                i++
+                while (s.charAt(i) >= "0" && s.charAt(i) <= "9") i++
+            }
+            if (start === i || i-start > 10) return NaN
+            return Number(s.slice(start,i))
+        }
+        function product() {
+            var x = atom()
+            while (s.charAt(i) === "*" || s.charAt(i) === "/") {
+                var op = s.charAt(i++)
+                var y = atom()
+                if (op === "/" && y === 0) return NaN
+                x = op === "*" ? x*y : x/y
+                if (Math.abs(x) > 1e12) return NaN
+            }
+            return x
+        }
+        function sum() {
+            var x = product()
+            while (s.charAt(i) === "+" || s.charAt(i) === "-") {
+                var op = s.charAt(i++)
+                var y = product()
+                x = op === "+" ? x+y : x-y
+                if (Math.abs(x) > 1e12) return NaN
+            }
+            return x
+        }
+        var result = sum()
+        if (i !== s.length || !isFinite(result)) return ""
+        var rounded = Number(result.toFixed(4))
+        if (rounded === 0 && result !== 0) return ""
+        var text = String(rounded)
+        return text.length <= 8 ? text : ""
+    }
+    function keyPress(k) {
+        if (!editing || !waiting) return
+        if (k === "Done") editing = false
+        else if (k === "Clear") expression = ""
+        else if (k === "⌫") expression = expression.slice(0,-1)
+        else if (expression.length < 24) expression += k
+    }
+
     function context() {
         return JSON.stringify([view.documentId, view.pageIndex, view.currentPageIndex,
             controller.pageIndex, controller.currentPageIndex, controller.currentLayerIndex,
@@ -33,14 +110,16 @@ Item {
         var b = view.mapToItem(null, 1404, 1872)
         return a.x === 0 && a.y === 0 && b.x === 1404 && b.y === 1872
     }
-    function begin(document, selection, armed) {
+    function begin(document, selection, armed, reading) {
+        expression = reading || ""
+        editing = armed && !answer
         authorized = armed
         view = document
         controller = view.sceneController
         pen = view.penHandler
         bounds = selection
         contextKey = context()
-        console.log("reMath placement-only view", view.width, view.height, bounds)
+        console.log("reMath arithmetic view", view.width, view.height, bounds)
         expiry.start()
         if (!valid() || !(bounds.x >= 0 && bounds.y >= 0 && bounds.width >= 3 &&
             bounds.height >= 3 && bounds.x + bounds.width <= 1404 &&
@@ -79,7 +158,7 @@ Item {
     }
     function confirm() {
         if (failure) { finish("dismissed"); return }
-        if (!waiting || !ready || !authorized || done) return
+        if (!waiting || !ready || !authorized || !answer || editing || done) return
         if (!valid()) { finish("view changed"); return }
         waiting = false
         settle.restart()
@@ -88,7 +167,7 @@ Item {
         if (done || failure) return
         if (!ready && (settle.running || writer.running)) finish("tool changed")
     }
-    Timer { id: expiry; interval: 20000; onTriggered: job.finish("expired") }
+    Timer { id: expiry; interval: 45000; onTriggered: job.finish("expired") }
     Connections {
         target: job.view || null
         ignoreUnknownSignals: true
@@ -129,46 +208,106 @@ Item {
         radius: 6
     }
     Rectangle {
-        width: 680
-        height: 120
+        width: 820
+        height: job.editing ? 442 : 162
         x: (parent.width-width)/2
-        y: job.answerY >= 0 && job.answerY < 300 ? 1610 : 100
+        y: job.answerY >= 0 && job.answerY < 650 ? 1872-height-105 : 96
         visible: job.waiting
         color: "white"
         border.width: 2
         radius: 10
         Text {
-            anchors.verticalCenter: parent.verticalCenter
-            x: 22
-            font.pixelSize: 25
-            text: job.failure || (!job.authorized ? "Outline only · No writing" :
-                  job.ready ? "Write 42 only if the box is empty" : "Select Ballpoint in the toolbar")
-        }
-        MouseArea {
-            anchors.fill: parent
-            anchors.rightMargin: 86
-            onClicked: job.confirm()
-        }
-        Rectangle {
-            width: 2
-            height: 74
-            anchors.verticalCenter: parent.verticalCenter
-            x: parent.width-86
-            color: "black"
+            x: 24
+            y: 18
+            width: 690
+            height: 54
+            font.pixelSize: 34
+            minimumPixelSize: 18
+            fontSizeMode: Text.Fit
+            text: job.failure || (!job.authorized ?
+                (job.recording ? "Recording · Write now, then lasso" :
+                 job.recordPrompt ? "All pen strokes · 60 s · Local memory" : "No recording · Disposable page only") :
+                (job.expression || "No reading") + (job.answer ? "  ≈  " + job.answer : "  ·  Check input"))
         }
         MouseArea {
             anchors.right: parent.right
             width: 86
-            height: parent.height
-            onClicked: job.finish("cancelled")
+            height: 78
+            onClicked: {
+                if (job.recording || job.authorized)
+                    commands.executeCommand("/home/root/remath/control", ["stop"])
+                job.finish("cancelled")
+            }
             Text { anchors.centerIn: parent; text: "×"; font.pixelSize: 40 }
         }
+        Rectangle { x: 0; y: 78; width: parent.width; height: 2; color: "black" }
+        Row {
+            y: 80
+            visible: job.authorized && !job.failure
+            MouseArea {
+                width: 172
+                height: 80
+                onClicked: job.editing = !job.editing
+                Text { anchors.centerIn: parent; text: job.editing ? "Done" : "Edit"; font.pixelSize: 26 }
+            }
+            Rectangle { width: 2; height: 80; color: "black" }
+            MouseArea {
+                width: 644
+                height: 80
+                onClicked: job.confirm()
+                Text {
+                    anchors.centerIn: parent
+                    font.pixelSize: 25
+                    text: job.editing ? "Check the expression, then tap Done" :
+                          !job.answer ? "Edit the expression" :
+                          !job.ready ? "Select Ballpoint in the toolbar" :
+                          "Write " + job.answer + " only if the box is empty"
+                }
+            }
+        }
+        Text {
+            visible: !job.authorized || !!job.failure
+            x: 24
+            y: 102
+            font.pixelSize: 24
+            text: job.failure ? "Dismiss and retry" : job.recording ?
+                "Tap Math → Calculate to finish" : job.recordPrompt ?
+                "Tap to record and allow one confirmed answer" : "Record next expression…"
+        }
+        MouseArea {
+            y: 80
+            width: parent.width
+            height: 80
+            visible: !job.authorized && !job.failure && !job.recording
+            onClicked: job.startNext()
+        }
+        Grid {
+            y: 80+82
+            x: 10
+            columns: 5
+            visible: job.editing
+            Repeater {
+                model: ["7","8","9","/","⌫","4","5","6","*","(","1","2","3","-",")","0",".","Clear","+","Done"]
+                Rectangle {
+                    width: 160
+                    height: 68
+                    border.width: 1
+                    color: key.pressed ? "black" : "white"
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData === "*" ? "×" : modelData === "/" ? "÷" : modelData
+                        font.pixelSize: 28
+                        color: key.pressed ? "white" : "black"
+                    }
+                    MouseArea { id: key; anchors.fill: parent; onClicked: job.keyPress(modelData) }
+                }
+            }
+        }
     }
-
     AsyncCommandExecutor {
         id: writer
         command: "/home/root/remath/control"
-        arguments: ["place",String(job.answerX),String(job.answerY)]
+        arguments: ["answer",String(job.answerX),String(job.answerY),job.answer]
         onStdErrAvailable: function(errors) { console.warn("reMath helper", errors) }
         onExitCodeChanged: { console.log("reMath exit", exitCode); job.finish("process ended") }
     }

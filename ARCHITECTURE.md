@@ -1,8 +1,16 @@
-# Milestone 2 engineering notes
+# Milestone 3 engineering notes
+
+## Capturing a new expression
+
+After explicit authorization, the helper opens the existing digitizer read-only, without grabbing it. A forked reader polls that file and a mode-restricted Unix socket for at most 60 seconds. It retains at most 64 contact trajectories with up to 384 points each in RAM. No ink file is created. One recognition request or Stop ends the reader. The writer refuses to launch while the socket exists. Recording ends before generated pen events. If the process exits prematurely, start a new session.
+
+The menu snapshots the current selection bounds and item count. The reader maps sensor values back to nominal portrait coordinates, filters for recent strokes in the box with a 20-pixel tolerance, and attempts to discard the enclosing lasso. These are spatial heuristics, not an exact native stroke export. Overlapping x intervals group strokes into symbols. A 21 × 21 normalized mask is compared with hand-authored vector references using symmetric nearest-point squared distance. Thin strokes, decimal dots and plus signs use aspect rules. Poor matches can return a question mark. The on-device keypad supports full replacement of the transcription.
+
+The review panel evaluates a bounded recursive-descent grammar for unary minus, parentheses, multiplication, division, addition and subtraction. The tablet uses no external inference API, model download or dynamic evaluation of user text. The same original templates generate output through the physical input path. Confirmation sends a decimal result and destination to the helper. The native toolbar remains in control of tool selection.
 
 ## Selection and placement
 
-At Preview, the QML action walks up from the menu to obtain viewSelectionRect, snapshots the view-pixel bounds and logs sceneSelectionRect and item count when exposed. No menu geometry is used as a substitute. Only an unrotated portrait document with an identity mapping to the 1404 × 1872 screen is accepted. A nominal Rot270 sensor transform maps display (x,y) to ((1871−y) × 20966/1871, x × 15725/1403). The C helper enforces a conservative inner rectangle and requires explicit coordinates. The extents of the three test strokes are 122 × 90 pixels.
+At Calculate, the QML action walks up from the menu to obtain viewSelectionRect, snapshots the view-pixel bounds and logs sceneSelectionRect and item count when exposed. No menu geometry is used as a substitute. Only an unrotated portrait document with an identity mapping to the 1404 × 1872 screen is accepted. A nominal Rot270 sensor transform maps display (x,y) to ((1871−y) × 20966/1871, x × 15725/1403). The C helper enforces a conservative inner rectangle and requires explicit coordinates. The renderer scales the result into the previously tested 122 × 90 pixel footprint.
 
 The original Milestone 2 build logged four selected items and a full portrait view before a reported xochitl restart. No successful crop was logged. This does not identify the faulting instruction. The placement-only revision removes the document grab, image decoding, Canvas and crop comparison. The device-reported selection (210.963, 115.92, 178.63, 111.4) is a regression fixture with expected answer origin (211, 272).
 
@@ -10,11 +18,11 @@ The outline begins 44 pixels below the selection or 44 pixels to its right if ve
 
 ## Boundary of the experiment
 
-QMLDiff injects a Component property and a one-shot initialization timer. The created item's visual parent is the menu's parent. The button is transient and never represents answer ink. A second tap verifies the view, lasso tool and a short-lived local authorization. The command executor runs a short synchronous preflight, then an asynchronous process for pen events. No listener, periodic screen capture, file watcher or notebook file writes are involved.
+QMLDiff injects a Component property and a one-shot initialization timer. The created item's visual parent is the menu's parent. The button is transient and never represents answer ink. A second tap verifies the view, lasso tool and a short-lived local authorization. The command executor runs a short synchronous preflight, then an asynchronous process for pen events. The short-lived reader listens on a private local Unix socket. There is no network listener, screen capture, file watcher or notebook file editing.
 
 The helper checks for the expected key capabilities, axis ranges and absence of physical pen contact. Each stroke has proximity, hover, pressure, contact, movement and release frames. Portrait coordinates use the nominal rotated sensor mapping. Signals request a lift and prevent starting further strokes. The helper runs for one request only. The one-shot marker lives in a private directory and is consumed by unlink before opening the device for writing.
 
-Writer v3 passed the synthetic toolbar test, but both erasers still behaved as a lasso on the reported device. Writer v4 reads the tool and gesture mode without assigning or overriding either property. The user selects Ballpoint through the stock toolbar to dismiss the selection and explicitly confirms the write. The prompt expires after 20 seconds. View visibility, rotation, controller changes and destruction attempt cancellation. Page changes within one controller, unexpected process death and concurrent physical input can still cause partial or misplaced ink. A successful exit reports only acceptance by the kernel. There is no guarantee of xochitl consumption or atomic undo. Hardware proof must precede use outside a disposable page.
+Writer v3 passed the synthetic toolbar test, but both erasers still behaved as a lasso on the reported device. Writer v4 reads the tool and gesture mode without assigning or overriding either property. The user selects Ballpoint through the stock toolbar to dismiss the selection and explicitly confirms the write. The prompt expires after 45 seconds. View visibility, rotation, controller changes and destruction attempt cancellation. Page changes within one controller, unexpected process death and concurrent physical input can still cause partial or misplaced ink. A successful exit reports only acceptance by the kernel. There is no guarantee of xochitl consumption or atomic undo. Hardware proof must precede use outside a disposable page.
 
 ## Source review
 

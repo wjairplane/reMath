@@ -1,10 +1,25 @@
 # reMath
 
-An experimental XOVI modification for the **stock reMarkable 2 notebook**. Milestone 2 reads the lasso bounds, shows an outline without capturing the screen and can place three test strokes spelling **42** below the selection or to its right. Recognition and calculation come later.
+Offline handwriting arithmetic inside the original reMarkable 2 notebook. **Milestone 3 is an experimental first recognizer.** The user confirmed that the previous placement-only release wrote 42 inside the target box and that both erasers worked. Recognition, correction and variable answers have only been exercised in simulation and ARM emulation.
 
-**Device status.** The user confirmed the Math button and fixed-position Writer v4 trial on their tablet. The new selection and placement flow has passed desktop Qt and ARM emulation tests only. Start in a disposable portrait notebook, with a plain white page, normal zoom and no scrolling. It requires a full 1404 × 1872 view. The previous capture build was associated with an xochitl restart. This build does not check for existing ink. First try Math → Placement without arming. Cancel with ×. Ordered stroke data and precise page identity are still unverified.
+## Try 2 + 3
 
-**Upgrading from Writer v4.** Close notebooks, finish syncing, then use Install in the new Windows app to update the helper, control script and menu together. Click Restart UI if XOVI is active, or Start XOVI after a reboot. Do not mix old and new package files. To revert, uninstall reMath first, then install the previous package built from commit 3fc562c.
+1. Install the updated Windows package and restart the UI. Open a disposable portrait notebook at normal zoom. Keep the page still and leave space under the expression.
+2. Move the stylus away, click **Record math** in the Windows app and confirm. Start writing only after the app reports recording. The tablet reads all pen contacts locally for up to 60 seconds, stopping on a valid recognition request. Do not enter private content. **Stop** cancels recording and revokes permission for a pending write. It cannot retract ink already sent.
+3. Print `2 + 3` in one horizontal line, separating characters. Lasso just the expression. Using a finger, tap **Math → Calculate**. Keep the stylus away from the tablet.
+4. Check the transcription and result. Use **Edit** to correct or re-enter the expression, then tap **Done**. Select Ballpoint manually. Only confirm **Write 5** if the outlined box is empty. Tap × to cancel. Finish before the 60-second permit expires. The panel itself expires after 45 seconds.
+5. Check ink placement and both erasers. Save and reopen the disposable notebook before testing other actions.
+
+**Tablet-only recording.** Without a current permit, lasso a sample and tap Math → Calculate → Record next expression. Read and confirm the recording prompt with the stylus away. Manually select a pen and write a new expression, then follow steps 3–5. The initial sample is not recorded. No network or PC is needed for the math itself.
+
+### Current limits
+
+- Only fresh strokes from the recording session can be recognized. The lasso supplies bounds and a count, not the notebook's stored stroke identities. Moving, zooming, erasing or switching pages during capture can yield incorrect matches. Use one expression per recording.
+- Supports printed digits, decimal points, +, −, × (two crossed diagonals) and / (a slash). The keypad also accepts parentheses. The recognizer uses small geometric templates. It can confidently confuse symbols. Always review the reading. A missing reading opens the keypad.
+- The calculator supports unary minus, operator precedence and decimal arithmetic with floating-point results rounded to four decimal places. Maximum 24 input characters and eight output characters. Invalid input, division by zero and unsupported ranges disable writing.
+- Full 1404 × 1872 portrait view only. This release never captures the screen. It cannot check for other ink in the target box or reliably prove page identity.
+
+**Updating an existing installation.** Close notebooks, sync, choose Install and approve the update. Click Restart UI with XOVI active or Start XOVI after a reboot. To revert, uninstall reMath and install the placement-only package from commit f4d4cdf.
 
 ## Windows setup
 
@@ -25,6 +40,7 @@ cargo install --git https://github.com/asivery/qmldiff --rev fceacdd79e5cda2333a
 python -B tests/test.py
 # Optional, with QEMU user-mode installed
 QEMU_ARM=qemu-arm python -B tests/test.py
+QEMU_ARM=qemu-arm python -B tests/recognition.py
 ```
 
 Inspect the synthetic Qt screen in `build/selection-preview.png` and `build/42.svg` reconstructed from the event stream. The runtime package is `build/reMath-armv7.tar.gz`. Extract it into a fresh directory on the computer before following the instructions below. The build targets static ARMv7 hard float, Cortex-A7. No tablet SDK or Python on the tablet is needed.
@@ -52,14 +68,7 @@ cd /home/root && rmdir remath-stage
 systemctl restart xochitl
 ```
 
-3. Use a new disposable portrait notebook, normal zoom, no scrolling, unlocked layer, blank space below and to the right. Write a short sample at the top and lasso it. Verify **Math** appears beside the native actions. If it does not, stop and check logs. Move the stylus away. From SSH authorize one attempt
-
-```sh
-/home/root/remath/control arm disposable
-```
-
-4. Within 30 seconds **use a finger** to tap **Math** then **Placement** within five seconds. Select Ballpoint from the tablet toolbar. Confirm only if the outlined box is empty. Tap × to cancel or wait 20 seconds. Keep hands and pen away until finished. Do not navigate, rotate, switch tools or touch the page during the write. The permit is consumed even if the final digitizer check fails. If the tool looks wrong, manually select a pen again.
-5. Record firmware build and results. Confirm original ink intact, lasso/move/resize, erasing individual strokes, copy/paste, undo/redo (possibly per stroke), layer visibility, reopen after saving, PDF export and normal sync on a second client. A visible 42 alone does not establish persistence.
+3. Follow the trial above. You can start the same explicit 60-second session via SSH with `/home/root/remath/control arm disposable` and cancel with `/home/root/remath/control stop`. Record firmware build, transcription, answer, placement and tool behavior. Test copy/paste, undo/redo, layer visibility, reopening, PDF export and normal sync on a disposable page.
 
 ## Recovery and removal
 
@@ -80,8 +89,8 @@ If xochitl fails to launch, remove only /home/root/xovi/exthome/qt-resource-rebu
 ## Roadmap
 
 1. Preserve the user-tested manual pen workflow and verify persistence, layer behavior, export and sync.
-2. Validate placement on hardware. Investigate ordered stroke access, exact page identity and calibration across zoom, scroll and rotation.
-3. Add offline arithmetic recognition, correction and exact/numeric evaluation including roots and equations.
+2. Expand placement tests beyond a single portrait page. Investigate ordered stroke access, exact page identity and calibration across zoom, scroll and rotation.
+3. Test recognition on real handwriting, expand the symbol set and add exact arithmetic, roots and equations.
 4. Render mathematical layouts and optional personalized pressure-aware glyphs.
 5. Extend symbolic operations, variable dependencies and editable plots.
 6. Measure device resource usage, harden recovery and publish a tested compatibility matrix.

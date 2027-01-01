@@ -36,6 +36,9 @@ with TemporaryDirectory() as tmp:
     run("check",ok=False)
     run("arm","disposable")
     assert run("check") == b"ready\n"
+    run("stop")
+    run("check",ok=False)
+    run("arm","disposable")
     version.write_text('IMG_VERSION="3.29.1.3"')
     run("check",ok=False)
     run("uninstall")
