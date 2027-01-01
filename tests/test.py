@@ -109,3 +109,25 @@ for portrait in [False, True]:
     assert root.property("writes") == root.property("clears") == int(portrait)
     assert root.property("penHandler").property("lineTool") == 11
 print("Qt menu passed")
+
+# Synthetic toolbar values distinguish both eraser transitions from the lasso.
+def check_toolbar(document):
+    handler = document.property("penHandler")
+    for tool, gesture in [(31, 7), (32, 8), (15, 1), (11, 6)]:
+        document.setProperty("toolbarTool", tool)
+        document.setProperty("toolbarGesture", gesture)
+        actual = (handler.property("lineTool"), handler.property("gestureMode"))
+        assert actual == (tool, gesture), (actual, (tool, gesture))
+
+check_toolbar(root)
+cancelled = component.create()
+QTest.qWait(40)
+button = cancelled.findChild(QObject, "remathAction")
+for _ in range(2):
+    assert QMetaObject.invokeMethod(button, "choose")
+assert cancelled.property("penHandler").property("lineTool") == 15
+cancelled.setProperty("portrait", False)
+QTest.qWait(180)
+assert cancelled.property("writes") == 0
+check_toolbar(cancelled)
+print("Toolbar bindings preserved after writing and cancellation")

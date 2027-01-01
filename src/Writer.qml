@@ -8,7 +8,24 @@ Item {
     property var view
     property var controller
     property var pen
-    property var previous
+    property bool overridingTool: false
+
+    // Direct assignment removes xochitl's toolbar bindings. Temporarily
+    // override them and let Qt restore the original bindings or values.
+    Binding {
+        target: job.pen || null
+        property: "lineTool"
+        value: 15
+        when: job.overridingTool
+        restoreMode: Binding.RestoreBindingOrValue
+    }
+    Binding {
+        target: job.pen || null
+        property: "gestureMode"
+        value: 1
+        when: job.overridingTool
+        restoreMode: Binding.RestoreBindingOrValue
+    }
     property bool done: false
 
     function valid() {
@@ -21,26 +38,18 @@ Item {
         console.log("reMath finish", reason)
         settle.stop()
         if (writer.running) writer.terminateCommand(100)
-        restoreTool()
+        overridingTool = false
         job.destroy()
-    }
-    function restoreTool() {
-        if (pen && previous) {
-            if (pen.lineTool === 15) pen.lineTool = previous[0]
-            if (pen.gestureMode === 1) pen.gestureMode = previous[1]
-        }
     }
     function begin(document) {
         view = document
         controller = view.sceneController
         pen = view.penHandler
-        previous = [pen.lineTool, pen.gestureMode]
         try {
-            console.log("reMath document writer v2")
+            console.log("reMath document writer v3")
             controller.clearSelectedItems()
             if (done || !valid()) { finish("view changed"); return }
-            pen.lineTool = 15
-            pen.gestureMode = 1
+            overridingTool = true
             settle.start()
         } catch (e) { finish(String(e)) }
     }
@@ -76,7 +85,7 @@ Item {
         if (!done) {
             console.warn("reMath document destroyed")
             if (writer.running) writer.terminateCommand(100)
-            restoreTool()
+            overridingTool = false
         }
     }
 }
