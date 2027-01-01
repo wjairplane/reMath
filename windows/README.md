@@ -29,9 +29,15 @@ On Linux or WSL with Go 1.25.7, Python 3 and Zig 0.13.0, run ./build.sh from the
 
 To test stock provisioning with the official archive, set XOVI_TEST_ARCHIVE to its local path before running the Windows build script. The test substitutes a simulated tablet UI and firmware table.
 
-## 4.1.1 tablet updates
+## 4.2.0 recognition and corrections
 
-Install 4.1.1 once with Windows Setup, then restart the UI with XOVI active. For later releases, connect the tablet to Wi-Fi and let sync finish. Stop Math mode and wait for any recording to end. Open a disposable portrait notebook, lasso a mark with room below it and tap **Math → Calculate → Updates → Check updates**. Only the unarmed panel shows Updates. Version 4.1.1 is the first release on this channel.
+Already on 4.1.1? Stop recording and use **Math → Calculate → Updates → Check updates**. Choose **Install**, save and sync, then confirm **Restart UI**. Test on a disposable page first.
+
+A question mark flags uncertain ink and opens Edit with that character selected. Tap a keypad symbol to replace it. For example, if you see `8?2`, tap ÷, check that the result is 4, then tap Done. To correct another symbol, tap Edit, tap its cell and choose a replacement. Tap a selected cell again to deselect it and append instead. Always check the transcription, even without a warning. A steep slash can look like a 1. Try a wider slash or a bar with dots above and below.
+
+## Tablet updates
+
+Install 4.1.1 or newer once with Windows or Android Setup, then restart the UI with XOVI active. For later releases, connect the tablet to Wi-Fi and let sync finish. Stop Math mode and wait for any recording to end. Open a disposable portrait notebook, lasso a mark with room below it and tap **Math → Calculate → Updates → Check updates**. Only the unarmed panel shows Updates. Version 4.1.1 is the first release on this channel.
 
 Review the version and tap **Install**. Save work and finish sync before confirming **Restart UI → Restart now** from the disposable notebook. To undo the last tablet install, select **Roll back → Restore** and restart the UI. Windows reinstallation resets the backup. If the menu cannot open, recover with Windows Setup. If checks fail, verify Wi-Fi, tablet clock, trusted system certificates, available storage and the GitHub feed. Check the installer writer logs for details.
 
@@ -43,4 +49,4 @@ After installing and restarting the UI, use a disposable portrait page at normal
 
 Select Ballpoint, print 2+3, lasso it and tap **Math → Calculate**. Review or edit, select Ballpoint manually and confirm Write only over clear space. Wait for **Math recording** to return before writing 8/2 elsewhere. Tap the recording indicator to stop. Cancel or timeout ends the session. The Windows one-expression workflow remains available.
 
-Each round allows 60 seconds including review and stores up to 64 pen contacts locally in RAM, including unrelated writing. Avoid sensitive content. Keep the same view throughout. The reader exits on recognition and a fresh reader starts only after successful output. If the indicator disappears, start again. Windows Stop revokes recording but the indicator may remain until the next check or timeout. Ink already sent cannot be recalled. This mode has been simulated and needs tablet testing.
+Each round allows 60 seconds including review and stores up to 64 pen contacts locally in RAM, including unrelated writing. Avoid sensitive content. Keep the same view throughout. The reader exits on recognition and a fresh reader starts only after successful output. If the indicator disappears, start again. Windows Stop revokes recording but the indicator may remain until the next check or timeout. Ink already sent cannot be recalled. The first tablet tester confirmed repeated writing and normal eraser behavior on 4.1.1.

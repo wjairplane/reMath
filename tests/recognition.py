@@ -22,13 +22,17 @@ chars = {
     "-":[[(2,31),(37,30)]],
     "*":[[(0,10),(40,51)],[(38,10),(0,50)]],
     "/":[[(39,0),(1,58)]],
+    "(":[[(30,0),(18,8),(10,30),(12,48),(26,60)]],
+    ")":[[(10,0),(22,10),(30,30),(25,47),(10,60)]],
+    "÷":[[(20,12),(21,13)],[(0,30),(40,30)],[(20,47),(21,48)]],
     ".":[[(12,57),(13,59)]]
 }
 
-def sample(expression):
-    lines = [[(x+300+60*i,y+450) for x,y in line]
+def sample(expression,reverse=False,slant=0,pitch=60):
+    lines = [[(x+300+pitch*i+int((60-y)*slant),y+450) for x,y in line]
              for i,c in enumerate(expression) for line in chars[c]]
-    w=len(expression)*60-20
+    if reverse: lines=[line[::-1] for line in lines[::-1]]
+    w=(len(expression)-1)*pitch+40+int(60*slant)
     count=len(lines)
     lines.append([(270,410),(340+w,411),(340+w,539),(265,540),(270,410)])
     events=[]
@@ -49,6 +53,13 @@ for expr in ["2+3","4*5","9-6","8/2","10+7","1.5+2","0123456789"]:
         text=sp.check_output(cmd+["--replay"]+args,input=data,text=True).strip()
         print(expr,text)
         assert text==expr,(expr,text)
+for expr,slant,pitch in [("12*34",0,60),("(5+3)*2",0,60),("8÷2",0,60),
+                         ("100-25",0,38),("3.14+2.5",0.18,60),("2+3",0.3,60)]:
+    events,args=sample(expr,True,slant,pitch)
+    data="".join("%d %d %d\n"%e for e in events)
+    for cmd in [["build/host"]]+([[os.environ["QEMU_ARM"],"build/pen"]] if os.getenv("QEMU_ARM") else []):
+        text=sp.check_output(cmd+["--replay"]+args,input=data,text=True).strip()
+        assert text==expr.replace("÷","/"),(expr,text)
 for invalid in ("", "-", ".","-1-","1.2.3","1.00001","123456789","2+3"):
     assert sp.run(["build/host","--simulate","211","272",invalid]).returncode==2
 for answer in ["5","-12","100.25","12345678","0.0001"]:

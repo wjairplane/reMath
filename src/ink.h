@@ -31,6 +31,24 @@ static const Glyph letters[] = {{'0', "4071929779491907011240"},
                                 {'9', "94907020021454829499"},
                                 {'9', "94906020020535849369"},
                                 {'0', "4081939779491907012040"},
+                                {'(', "90512104061849"},
+                                {')', "00518396975909"},
+                                {'2', "02206081927409077999"},
+                                {'3', "01207091644485794919"},
+                                {'4', "400575 6069"},
+                                {'5', "012090 200454867939"},
+                                {'5', "0190 200484785929"},
+                                {'6', "60220408195988766504"},
+                                {'6', "502203071959877614"},
+                                {'7', "030170918939"},
+                                {'9', "9445040220709399"},
+                                {'3', "013080924524658696793909"},
+                                {'3', "0130809244246586985909"},
+                                {'5', "0190 200584967939"},
+                                {'5', "022090 20055576874919"},
+                                {'7', "051070918389"},
+                                {'7', "0520909979"},
+                                {'4', "10054595 7079"},
                                 {0, NULL}};
 
 #define MAX_LINES 64
@@ -112,42 +130,135 @@ static char symbol(Line **s, int n, int l, int t, int r, int b, int height) {
     int w = imax(1, r - l), h = imax(1, b - t);
     if (imax(w, h) < imax(8, height / 6))
         return '.';
-    if (w > 3 * h)
+    if (n == 1 && w > 3 * h)
         return '-';
-    if (h > 3 * w)
-        return '1';
-    Mask ink = {0};
-    int horizontal = 0, vertical = 0;
-    for (int i = 0; i < n; i++) {
-        Line *a = s[i];
-        if ((a->r - a->l) > 3 * (a->b - a->t))
-            horizontal++;
-        if ((a->b - a->t) > 3 * (a->r - a->l))
-            vertical++;
-        int x = 0, y = 0;
-        for (int j = 0; j < a->n; j++) {
-            int u = (a->p[j].x - l) * 20 / w, v = (a->p[j].y - t) * 20 / h;
-            segment(ink, j ? x : u, j ? y : v, u, v);
-            x = u;
-            y = v;
+    // A straight, sloping stroke may be either a one or a division bar.
+    // Keep the ambiguous range for a context check after segmentation.
+    if (n == 3) {
+        int dots = 0, bar = 0;
+        for (int i = 0; i < n; i++) {
+            int sw = s[i]->r - s[i]->l, sh = s[i]->b - s[i]->t;
+            if (sw * 3 < w && sh * 3 < h)
+                dots++;
+            if (sw == w && sh * 4 < h && (s[i]->t - t) * 4 >= h && (s[i]->b - t) * 4 <= 3 * h)
+                bar++;
+        }
+        if (dots == 2 && bar)
+            return '/';
+    }
+    if (n == 1) {
+        Line *a = s[0];
+        Point start = a->p[0], end = a->p[a->n - 1];
+        if (w * 3 < h && imax(start.y, end.y) == b && imin(start.y, end.y) - t < h / 3) {
+            Point foot = start.y > end.y ? start : end;
+            if (foot.x - l > w / 2 || imin(start.y, end.y) - t > h / 8)
+                return '1';
+        }
+        if (abs(start.y - end.y) * 10 >= 9 * h) {
+            int dx = start.y < end.y ? start.x - end.x : end.x - start.x;
+            if (w * 4 < h * 3 && abs(dx) * 10 < w * 8 && w * 6 >= h) {
+                int direction = end.y > start.y ? 1 : -1, prev = start.y, backtrack = 0;
+                for (int j = 1; j < a->n; j++) {
+                    int y = a->p[j].y;
+                    backtrack += imax(0, (prev - y) * direction);
+                    prev = y;
+                }
+                if (backtrack < h / 8 && a->n > 2 && w * 10 < h * 6) {
+                    if (imin(start.x, end.x) - l > w / 4)
+                        return '(';
+                    if (r - imax(start.x, end.x) > w / 4)
+                        return ')';
+                }
+            }
+            int deviation = 0;
+            for (int j = 1; j < a->n; j++) {
+                Point p = a->p[j];
+                deviation = imax(deviation, abs((p.x - start.x) * (end.y - start.y) -
+                                                (p.y - start.y) * (end.x - start.x)));
+            }
+            if (w * 6 < h || (dx * 10 >= w * 7 && w * 10 <= h * 9 && deviation <= h * h / 8)) {
+                if (dx * 10 < h * 2)
+                    return '1';
+                if (dx * 10 > h * 4)
+                    return '/';
+                return '|';
+            }
         }
     }
-    if (n == 2 && horizontal && vertical)
-        return '+';
-    int best = 100000;
-    char label = '?';
-    for (const Glyph *g = letters; g->label; g++) {
-        if (g->label == '-' || g->label == '.')
-            continue;
-        Mask ref = {0};
-        template_mask(ref, g->path);
-        int score = distance_to(ink, ref) + distance_to(ref, ink);
-        if (score < best) {
-            best = score;
-            label = g->label;
+    if (n == 2) {
+        for (int i = 0; i < 2; i++) {
+            Line *bar = s[i], *stem = s[1 - i];
+            int mid = (bar->t + bar->b) / 2 - t;
+            if (bar->r - bar->l >= w * 8 / 10 && bar->t - t < h / 4 && (bar->b - t) * 10 > h * 4 &&
+                (bar->b - t) * 10 < h * 8 && stem->b - stem->t >= h * 8 / 10 &&
+                stem->r - stem->l < w * 3 / 4 && abs(bar->p[0].y - bar->p[bar->n - 1].y) > h / 3)
+                return '4';
+            if (bar->r - bar->l > 3 * (bar->b - bar->t) &&
+                (stem->b - stem->t) > 2 * (stem->r - stem->l) && mid * 4 >= h && mid * 4 <= 3 * h &&
+                stem->l >= l && stem->r <= r && stem->l + stem->r - 2 * l > w / 2 &&
+                stem->l + stem->r - 2 * l < 3 * w / 2)
+                return '+';
         }
     }
-    return best > 2100 ? '?' : label;
+    // Normalize across several rightward slants. Distances depend on ink
+    // coverage, independent of sampling speed, direction and stroke order.
+    int scores[128];
+    for (int i = 0; i < 128; i++)
+        scores[i] = 100000;
+    for (int tilt = 0; tilt <= 4; tilt++) {
+        int left = 100000, right = -100000;
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < s[i]->n; j++) {
+                Point p = s[i]->p[j];
+                int x = 10 * p.x + tilt * (p.y - t);
+                left = imin(left, x);
+                right = imax(right, x);
+            }
+        Mask ink = {0};
+        for (int i = 0; i < n; i++) {
+            int x = 0, y = 0;
+            for (int j = 0; j < s[i]->n; j++) {
+                Point p = s[i]->p[j];
+                int u = (10 * p.x + tilt * (p.y - t) - left) * 20 / imax(1, right - left);
+                int v = (p.y - t) * 20 / h;
+                segment(ink, j ? x : u, j ? y : v, u, v);
+                x = u;
+                y = v;
+            }
+        }
+        for (const Glyph *g = letters; g->label; g++) {
+            int c = g->label;
+            if ((c == '+' && n == 2) || c == '-' || c == '.' ||
+                (n == 1 && (c == '+' || c == '*')) || (n > 1 && (c == '(' || c == ')' || c == '/')))
+                continue;
+            Mask ref = {0};
+            template_mask(ref, g->path);
+            int score = distance_to(ink, ref) + distance_to(ref, ink) + tilt * 6;
+            scores[c] = imin(scores[c], score);
+        }
+    }
+    // A continuous five needs ink down the left side of its upper half.
+    if (n == 1 && scores['3'] < 1000) {
+        int leftInk = 0;
+        for (int j = 0; j < s[0]->n; j++) {
+            Point p = s[0]->p[j];
+            if ((p.y - t) * 5 > h && (p.y - t) * 5 < 2 * h && (p.x - l) * 2 < w)
+                leftInk++;
+        }
+        if (!leftInk)
+            scores['5'] += 100;
+    }
+    int best = 0, second = 0;
+    for (int i = 1; i < 128; i++) {
+        if (scores[i] < scores[best]) {
+            second = best;
+            best = i;
+        } else if (scores[i] < scores[second])
+            second = i;
+    }
+    if (!best || scores[best] > 1150 || scores[second] - scores[best] < scores[best] / 10)
+        return '?';
+    return best;
 }
 
 static int by_x(const void *a, const void *b) {
@@ -176,6 +287,12 @@ static void recognize(Ink *ink, int x, int y, int w, int h, int count, char resu
         }
         int j = i + 1, l = picked[i]->l, r = picked[i]->r, t = picked[i]->t, b = picked[i]->b;
         while (j < n && picked[j]->l <= r + 1) {
+            // Slightly overlapping tall strokes commonly belong to adjacent
+            // digits. Keep crossing bars and short secondary strokes together.
+            Line *next = picked[j];
+            if (r - l > 3 && next->r - next->l > 3 &&
+                (r - next->l) * 4 < imin(r - l, next->r - next->l))
+                break;
             r = imax(r, picked[j]->r);
             t = imin(t, picked[j]->t);
             b = imax(b, picked[j]->b);
@@ -185,4 +302,13 @@ static void recognize(Ink *ink, int x, int y, int w, int h, int count, char resu
         i = j;
     }
     result[k] = 0;
+    for (int i = 0; i < k; i++)
+        if (result[i] == '|') {
+            // Avoid silently turning a possible division into a multi-digit number.
+            result[i] = (i > 0 &&
+                         ((result[i - 1] >= '0' && result[i - 1] <= '9') || result[i - 1] == ')') &&
+                         i + 1 < k && result[i + 1] >= '0' && result[i + 1] <= '9')
+                            ? '?'
+                            : '1';
+        }
 }

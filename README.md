@@ -1,11 +1,16 @@
 # reMath
 
-Offline handwriting arithmetic inside the original reMarkable 2 notebook. **Milestone 3 is an experimental first recognizer.** The user confirmed that the previous placement-only release wrote 42 inside the target box and that both erasers worked. The user reported success with the Milestone 3 trial.
+Offline handwriting arithmetic inside the original reMarkable 2 notebook. **4.2.0 is experimental.** Review every expression before writing.
 
+## 4.2.0 recognition and corrections
 
-## 4.1.1 tablet updates
+Already on 4.1.1? Stop recording and use **Math → Calculate → Updates → Check updates**. Choose **Install**, save and sync, then confirm **Restart UI**. Test on a disposable page first.
 
-Install 4.1.1 once with Windows Setup, then restart the UI with XOVI active. For later releases, connect the tablet to Wi-Fi and let sync finish. Stop Math mode and wait for any recording to end. Open a disposable portrait notebook, lasso a mark with room below it and tap **Math → Calculate → Updates → Check updates**. Only the unarmed panel shows Updates. Version 4.1.1 is the first release on this channel.
+A question mark flags uncertain ink and opens Edit with that character selected. Tap a keypad symbol to replace it. For example, if you see `8?2`, tap ÷, check that the result is 4, then tap Done. To correct another symbol, tap Edit, tap its cell and choose a replacement. Tap a selected cell again to deselect it and append instead. Always check the transcription, even without a warning. A steep slash can look like a 1. Try a wider slash or a bar with dots above and below.
+
+## Tablet updates
+
+Install 4.1.1 or newer once with Windows or Android Setup, then restart the UI with XOVI active. For later releases, connect the tablet to Wi-Fi and let sync finish. Stop Math mode and wait for any recording to end. Open a disposable portrait notebook, lasso a mark with room below it and tap **Math → Calculate → Updates → Check updates**. Only the unarmed panel shows Updates. Version 4.1.1 is the first release on this channel.
 
 Review the version and tap **Install**. Save work and finish sync before confirming **Restart UI → Restart now** from the disposable notebook. To undo the last tablet install, select **Roll back → Restore** and restart the UI. Windows reinstallation resets the backup. If the menu cannot open, recover with Windows Setup. If checks fail, verify Wi-Fi, tablet clock, trusted system certificates, available storage and the GitHub feed. Check the installer writer logs for details.
 
@@ -17,7 +22,7 @@ After installing and restarting the UI, use a disposable portrait page at normal
 
 Select Ballpoint, print 2+3, lasso it and tap **Math → Calculate**. Review or edit, select Ballpoint manually and confirm Write only over clear space. Wait for **Math recording** to return before writing 8/2 elsewhere. Tap the recording indicator to stop. Cancel or timeout ends the session. The Windows one-expression workflow remains available.
 
-Each round allows 60 seconds including review and stores up to 64 pen contacts locally in RAM, including unrelated writing. Avoid sensitive content. Keep the same view throughout. The reader exits on recognition and a fresh reader starts only after successful output. If the indicator disappears, start again. Windows Stop revokes recording but the indicator may remain until the next check or timeout. Ink already sent cannot be recalled. This mode has been simulated and needs tablet testing.
+Each round allows 60 seconds including review and stores up to 64 pen contacts locally in RAM, including unrelated writing. Avoid sensitive content. Keep the same view throughout. The reader exits on recognition and a fresh reader starts only after successful output. If the indicator disappears, start again. Windows Stop revokes recording but the indicator may remain until the next check or timeout. Ink already sent cannot be recalled. The first tablet tester confirmed repeated writing and normal eraser behavior on 4.1.1.
 
 ## Try 2 + 3
 
@@ -32,7 +37,7 @@ Each round allows 60 seconds including review and stores up to 64 pen contacts l
 ### Current limits
 
 - Only fresh strokes from the recording session can be recognized. The lasso supplies bounds and a count, not the notebook's stored stroke identities. Moving, zooming, erasing or switching pages during capture can yield incorrect matches. Use one expression per recording.
-- Supports printed digits, decimal points, +, −, × (two crossed diagonals) and / (a slash). The keypad also accepts parentheses. The recognizer uses small geometric templates. It can confidently confuse symbols. Always review the reading. A missing reading opens the keypad.
+- Supports printed digits, decimal points, +, −, × (two crossed diagonals) and / (a slash). The recognizer also accepts parentheses and the three-stroke ÷ sign. The recognizer uses small geometric templates. It can confidently confuse symbols. Always review the reading. A missing reading opens the keypad.
 - The calculator supports unary minus, operator precedence and decimal arithmetic with floating-point results rounded to four decimal places. Maximum 24 input characters and eight output characters. Invalid input, division by zero and unsupported ranges disable writing.
 - Full 1404 × 1872 portrait view only. This release never captures the screen. It cannot check for other ink in the target box or reliably prove page identity.
 

@@ -173,6 +173,14 @@ for portrait in [False, True]:
         assert job.property("waiting")
         job.setProperty("editing",True)
         from PySide6.QtCore import Q_ARG
+        job.setProperty("expression","8?2")
+        assert QMetaObject.invokeMethod(job,"keyPress",Q_ARG("QVariant","Done"))
+        assert job.property("editing") and job.property("selectedChar")==1
+        assert QMetaObject.invokeMethod(job,"keyPress",Q_ARG("QVariant","/"))
+        assert job.property("expression")=="8/2" and job.property("answer")=="4"
+        assert QMetaObject.invokeMethod(job,"selectChar",Q_ARG("QVariant",0))
+        assert QMetaObject.invokeMethod(job,"keyPress",Q_ARG("QVariant","6"))
+        assert job.property("expression")=="6/2" and job.property("answer")=="3"
         for key in ["Clear","2","+","4","⌫","3","Done"]:
             assert QMetaObject.invokeMethod(job,"keyPress",Q_ARG("QVariant",key))
         assert job.property("expression")=="2+3" and not job.property("editing")

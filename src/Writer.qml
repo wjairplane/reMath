@@ -181,14 +181,26 @@ Item {
         var text = String(rounded)
         return text.length <= 8 ? text : ""
     }
+    property int selectedChar: -1
+    function selectChar(position) {
+        if (!editing || position < 0 || position >= expression.length) return
+        selectedChar = position === selectedChar ? -1 : position
+    }
     function keyPress(k) {
         if (!editing || !waiting) return
-        if (k === "Done") editing = false
-        else if (k === "Clear") expression = ""
-        else if (k === "⌫") expression = expression.slice(0,-1)
+        if (k === "Done") {
+            selectedChar = expression.indexOf("?")
+            if (selectedChar < 0) editing = false
+            return
+        }
+        if (k === "Clear") expression = ""
+        else if (selectedChar >= 0 && selectedChar < expression.length) {
+            expression = expression.slice(0,selectedChar) + (k === "⌫" ? "" : k) +
+                         expression.slice(selectedChar+1)
+        } else if (k === "⌫") expression = expression.slice(0,-1)
         else if (expression.length < 24) expression += k
+        selectedChar = expression.indexOf("?")
     }
-
     function context() {
         return JSON.stringify([view.documentId, view.pageIndex, view.currentPageIndex,
             controller.pageIndex, controller.currentPageIndex, controller.currentLayerIndex,
@@ -205,6 +217,7 @@ Item {
     function begin(document, selection, armed, reading) {
         expression = reading || ""
         editing = armed && !answer
+        selectedChar = expression.indexOf("?")
         authorized = armed
         view = document
         controller = view.sceneController
@@ -303,9 +316,11 @@ Item {
     }
     Rectangle {
         width: 820
-        height: job.editing ? 442 : (!job.authorized && !job.failure && !job.recording ? 244 : 162)
+        property int stripHeight: job.expression.length > 12 ? 136 : 68
+        id: panel
+        height: job.editing ? 442 + stripHeight : (!job.authorized && !job.failure && !job.recording ? 244 : 162)
         x: (parent.width-width)/2
-        y: job.answerY >= 0 && job.answerY < 650 ? 1872-height-105 : 96
+        y: job.answerY >= 0 && job.answerY < 700 ? 1872-height-105 : 96
         visible: job.waiting
         color: "white"
         border.width: 2
@@ -342,7 +357,7 @@ Item {
             MouseArea {
                 width: 172
                 height: 80
-                onClicked: job.editing = !job.editing
+                onClicked: { if (job.editing) job.keyPress("Done"); else job.editing = true }
                 Text { anchors.centerIn: parent; text: job.editing ? "Done" : "Edit"; font.pixelSize: 26 }
             }
             Rectangle { width: 2; height: 80; color: "black" }
@@ -353,7 +368,7 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     font.pixelSize: 25
-                    text: job.editing ? "Check the expression, then tap Done" :
+                    text: job.editing ? (job.selectedChar >= 0 ? "Choose a replacement or ⌫" : "Tap a character to replace it, or type to add") :
                           !job.answer ? "Edit the expression" :
                           !job.ready ? "Select Ballpoint in the toolbar" :
                           "Write " + job.answer + " only if the box is empty"
@@ -397,7 +412,7 @@ Item {
             width: parent.width
             height: 80
             border.width: 1
-            Text { anchors.centerIn: parent; text: "reMath 4.1.1 · Updates"; font.pixelSize: 24 }
+            Text { anchors.centerIn: parent; text: "reMath 4.2.0 · Updates"; font.pixelSize: 24 }
             MouseArea { anchors.fill: parent; onClicked: { job.updateState = "menu"; expiry.restart() } }
         }
         Rectangle {
@@ -420,7 +435,7 @@ Item {
                       job.updateState === "confirmRestart" ? "Restart notebook app now? Save and sync first." :
                       job.updateState === "confirmRestore" ? "Restore the previous reMath files?" :
                       job.updateState === "error" ? "Failed · Check Wi-Fi, clock or backup availability" :
-                      "reMath 4.1.1 · Wi-Fi required to check GitHub"
+                      "reMath 4.2.0 · Wi-Fi required to check GitHub"
             }
             Text { x: 760; y: 12; text: "×"; font.pixelSize: 40; visible: !job.updating }
             MouseArea {
@@ -456,7 +471,29 @@ Item {
             }
         }
         Grid {
-            y: 80+82
+            x: 14
+            y: 162
+            columns: 12
+            visible: job.editing
+            Repeater {
+                model: job.editing ? job.expression.length : 0
+                Rectangle {
+                    width: 66
+                    height: 66
+                    border.width: 1
+                    color: job.selectedChar === index ? "black" : "white"
+                    Text {
+                        anchors.centerIn: parent
+                        text: job.expression.charAt(index)
+                        color: job.selectedChar === index ? "white" : "black"
+                        font.pixelSize: 32
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: job.selectChar(index) }
+                }
+            }
+        }
+        Grid {
+            y: 162 + panel.stripHeight
             x: 10
             columns: 5
             visible: job.editing
