@@ -1,5 +1,6 @@
 """Generate a local patch from the device's QMLDiff table."""
 from pathlib import Path
+import json
 import re
 import struct
 import sys
@@ -25,6 +26,22 @@ def prepare(table, root="?#root"):
     key, path = paths[0]
     print("Target", path.decode())
     body = (Path(__file__).resolve().parents[1]/"src/menu.qmlpart").read_text()
+    worker = (Path(__file__).resolve().parents[1]/"src/Writer.qml").read_text()
+    body = body.replace("__REMATH_WRITER__", json.dumps(worker))
+    docs = [k for k,v in entries(memoryview(table)) if v.startswith(b"/") and v.endswith(b"/DocumentView.qml")]
+    extra = ""
+    if len(docs) == 1:
+        extra = f"""AFFECT [[{docs[0]}]]
+    TRAVERSE ?#root
+        LOCATE AFTER ALL
+        INSERT {{
+            function reMathCreateWriter(document) {{
+                return Qt.createQmlObject({json.dumps(worker)}, document, "reMathWriter.qml")
+            }}
+        }}
+    END TRAVERSE
+END AFFECT
+"""
     return f"""VERSION "{versions[0]}"
 AFFECT [[{key}]]
     IMPORT net.asivery.CommandExecutor 1.0
@@ -35,7 +52,7 @@ AFFECT [[{key}]]
         }}
     END TRAVERSE
 END AFFECT
-"""
+""" + extra
 
 if __name__ == "__main__":
     Path(sys.argv[2]).write_text(prepare(Path(sys.argv[1]).read_bytes(), *sys.argv[3:]))

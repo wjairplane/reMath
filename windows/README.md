@@ -12,6 +12,10 @@ This portable, unsigned utility installs the experimental reMath 42 trial on a r
 7. Optional hardware trial only. Open a disposable portrait notebook at default zoom with a clear center. Write near the top and lasso the sample. If Math appears, move the pen away, click Arm test and within 30 seconds tap Math then Write 42 with a finger. Do not move, rotate or touch the tablet while it writes. Check that you can erase and move individual strokes. No math recognition is included yet.
 8. To remove, finish writing, close notebooks, click Uninstall then Restart UI. This also disables the executor if enabled by this installer and still identical to the inactive copy. An executor already active before installation stays active. Other mods installed later may rely on it.
 
+## Updating the writer
+
+If reMath is installed, close notebooks, click Install and approve the in-place menu and writer update. Use Restart UI if XOVI is active. Re-arm for each attempt. Writer logs shows recent reMath journal messages, including helper errors and cancellations. Exit -2 means the process ended abnormally. Exit 0 alone does not confirm that ink was saved.
+
 ## Requirements and recovery
 
 Uninstall removes reMath and leaves the shared XOVI installation available. No persistent boot service is added. The installer can rebuild a stale table but does not replace an incomplete or incompatible XOVI installation. If the tablet UI fails, try Stock UI or reboot. If setup reports an existing hashtab.remath-backup after a disconnection, preserve it for recovery. If SSH fails, check network access, the root SSH password and the tablet's awake state.

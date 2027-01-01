@@ -11,7 +11,7 @@ import (
 
 func fixture() []byte {
 	var b bytes.Buffer
-	for k, v := range map[uint64]string{17607111715072197239: "3.29.1.2", 42: "/qml/SelectionContextualMenu.qml"} {
+	for k, v := range map[uint64]string{17607111715072197239: "3.29.1.2", 42: "/qml/SelectionContextualMenu.qml", 1234: "/qml/DocumentView.qml"} {
 		binary.Write(&b, binary.BigEndian, k)
 		binary.Write(&b, binary.BigEndian, uint32(len(v)))
 		b.WriteString(v)
@@ -29,7 +29,7 @@ func TestTable(t *testing.T) {
 		t.Fatal("accepted stale table")
 	}
 	q, e := patch(data, "3.29.1.2")
-	if e != nil || !strings.Contains(q, "AFFECT [[42]]") {
+	if e != nil || !strings.Contains(q, "AFFECT [[42]]") || !strings.Contains(q, "function reMathCreateWriter") {
 		t.Fatal(q, e)
 	}
 }

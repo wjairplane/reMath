@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p payload
-cp ../build/pen ../scripts/control ../src/menu.qmlpart payload/
+cp ../build/pen ../scripts/control ../src/menu.qmlpart ../src/Writer.qml payload/
 go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -manifest app.manifest -o app_windows_amd64.syso
 go test ./...
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H windowsgui" -o ../build/reMath-Setup.exe .

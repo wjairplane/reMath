@@ -10,6 +10,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"net"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -22,6 +23,9 @@ var control []byte
 
 //go:embed payload/menu.qmlpart
 var menu string
+
+//go:embed payload/Writer.qml
+var worker string
 
 const base = "/home/root/xovi"
 const tablePath = base + "/exthome/qt-resource-rebuilder/hashtab"
@@ -71,6 +75,7 @@ func patch(data []byte, version string) (string, error) {
 		return "", errors.New("Only firmware 3.29.x is supported")
 	}
 	var key uint64
+	var docs []uint64
 	versions, paths := 0, 0
 	for len(data) > 0 {
 		if len(data) < 12 {
@@ -90,6 +95,9 @@ func patch(data []byte, version string) (string, error) {
 				return "", bad
 			}
 		}
+		if strings.HasPrefix(v, "/") && strings.HasSuffix(v, "/DocumentView.qml") {
+			docs = append(docs, k)
+		}
 		if strings.HasPrefix(v, "/") && strings.HasSuffix(v, "/SelectionContextualMenu.qml") {
 			paths++
 			key = k
@@ -97,6 +105,20 @@ func patch(data []byte, version string) (string, error) {
 	}
 	if versions != 1 || paths != 1 {
 		return "", bad
+	}
+	extra := ""
+	if len(docs) == 1 {
+		extra = fmt.Sprintf(`AFFECT [[%d]]
+    TRAVERSE ?#root
+        LOCATE AFTER ALL
+        INSERT {
+            function reMathCreateWriter(document) {
+                return Qt.createQmlObject(%s, document, "reMathWriter.qml")
+            }
+        }
+    END TRAVERSE
+END AFFECT
+`, docs[0], strconv.Quote(worker))
 	}
 	return fmt.Sprintf(`VERSION "%s"
 AFFECT [[%d]]
@@ -108,7 +130,7 @@ AFFECT [[%d]]
         }
     END TRAVERSE
 END AFFECT
-`, version, key, menu), nil
+`, version, key, strings.Replace(menu, "__REMATH_WRITER__", strconv.Quote(worker), 1)) + extra, nil
 }
 
 func bundle(table []byte, qmd string) ([]byte, error) {
@@ -220,6 +242,15 @@ grep -q '/home/root/xovi/xovi.so' "/proc/$pid/maps"`, nil); err != nil {
 		}
 		_, err := run(device+"./remath/control arm disposable", nil)
 		return "Armed for 30 seconds. Tap Math, then Write 42 with a finger.", err
+	case "Writer logs":
+		output, e := run(device+`journalctl -u xochitl -n 600 --no-pager | grep -i 'remath' | tail -10`, nil)
+		if e != nil {
+			return "", e
+		}
+		if len(output) == 0 {
+			return "No recent reMath entries.", nil
+		}
+		return strings.ReplaceAll(string(output), "\n", "\r\n"), nil
 	case "Install":
 	default:
 		return "", errors.New("Unknown action")
@@ -242,7 +273,21 @@ grep -q '/home/root/xovi/xovi.so' "/proc/$pid/maps"`, nil); err != nil {
 	}
 	summary := fmt.Sprintf("reMarkable 2   |   OS %s\r\nXOVI executor %s   |   reMath %s", fields[0], fields[1], fields[2])
 	if fields[2] != "absent" {
-		return summary + "\r\nUninstall before reinstalling.", nil
+		if !ask(summary + "\nUpdate only the reMath menu and writer? Close notebooks and finish syncing first.") {
+			return "Cancelled.", nil
+		}
+		_, e = run(device+`
+dir=xovi/exthome/qt-resource-rebuilder
+test -f "$dir/remath.qmd" && test -x remath/control && test -x remath/pen || exit 1
+tmp=$(mktemp "$dir/.remath.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+cat > "$tmp"
+test "$(wc -c < "$tmp")" -eq `+strconv.Itoa(len(qmd))+` || exit 1
+grep -Fxq "VERSION \"$(cat remath/.installed)\"" "$tmp" || exit 1
+rm -f remath/armed
+mv -f "$tmp" "$dir/remath.qmd"
+`, []byte(qmd))
+		return "Writer updated. Click Restart UI if XOVI is running, otherwise Start XOVI.", e
 	}
 	allow := "no"
 	msg := "Install experimental reMath? Close notebooks and finish syncing first."
