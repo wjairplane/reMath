@@ -77,6 +77,38 @@ func TestStockProvision(t *testing.T) {
 	if e != nil || !strings.Contains(msg, "executor inactive") {
 		t.Fatal(msg, e)
 	}
+	// Reproduce an AppLoad installation without the optional module directory.
+	put("xovi/extensions.d/appload.so", []byte("existing"))
+	if e := os.Rename(d+"/xovi/inactive-extensions", d+"/reference"); e != nil {
+		t.Fatal(e)
+	}
+	msg, e = perform("Check device", run, yes)
+	if e != nil || !strings.Contains(msg, "Click Install dependencies") {
+		t.Fatal(msg, e)
+	}
+	fetched := 0
+	fetch := func() ([]byte, error) { fetched++; return archive, nil }
+	for i := 0; i < 2; i++ {
+		if _, e := dependencies("Install dependencies", run, yes, fetch); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if fetched != 1 {
+		t.Fatal("unexpected repeat download")
+	}
+	want, _ := os.ReadFile(d + "/reference/qt-command-executor.so")
+	got, _ := os.ReadFile(d + "/xovi/inactive-extensions/qt-command-executor.so")
+	app, _ := os.ReadFile(d + "/xovi/extensions.d/appload.so")
+	if len(want) == 0 || !bytes.Equal(want, got) || string(app) != "existing" {
+		t.Fatal("repair mismatch")
+	}
+	if _, e := os.Stat(d + "/xovi/extensions.d/qt-command-executor.so"); !os.IsNotExist(e) {
+		t.Fatal("activated without approval")
+	}
+	msg, e = perform("Check device", run, yes)
+	if e != nil || !strings.Contains(msg, "executor inactive") {
+		t.Fatal(msg, e)
+	}
 	put("stub", []byte("#!/bin/sh\nexit 1\n"))
 	if _, e = run(rebuild, nil); e == nil {
 		t.Fatal("builder failure was ignored")

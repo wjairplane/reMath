@@ -1,6 +1,9 @@
 package main
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -73,6 +76,69 @@ tab=xovi/exthome/qt-resource-rebuilder/hashtab
 if [ -e "$tab.remath-backup" ]; then mv -f "$tab.remath-backup" "$tab"; fi
 `
 
+const executorStatus = device + `
+if [ -s "$mod" ] || [ -s "$inactive" ]; then echo available
+elif [ -e "$mod" ] || [ -L "$mod" ] || [ -e "$inactive" ] || [ -L "$inactive" ]; then echo conflict
+else echo absent; fi
+`
+
+// Stage only the verified module. A hard link publishes the complete file
+// without replacing an existing executor if another installer raced us.
+const stageExecutor = device + `
+test ! -L xovi && test ! -L xovi/inactive-extensions
+test ! -e "$mod" && test ! -L "$mod"
+test ! -e "$inactive" && test ! -L "$inactive"
+mkdir -p xovi/inactive-extensions
+tmp=$(mktemp xovi/inactive-extensions/.remath.XXXXXX)
+trap 'rm -f "$tmp"' EXIT
+cat > "$tmp"
+LC_ALL=C grep -q AsyncCommandExecutor "$tmp"
+chmod 755 "$tmp"
+ln "$tmp" "$inactive"
+`
+
+func verifiedRelease(fetch func() ([]byte, error)) ([]byte, error) {
+	archive, err := fetch()
+	if err != nil {
+		return nil, err
+	}
+	if fmt.Sprintf("%x", sha256.Sum256(archive)) != digest {
+		return nil, errors.New("XOVI checksum mismatch. Nothing uploaded.")
+	}
+	return archive, nil
+}
+
+func repairExecutor(run runner, fetch func() ([]byte, error)) error {
+	archive, err := verifiedRelease(fetch)
+	if err != nil {
+		return err
+	}
+	gz, err := gzip.NewReader(bytes.NewReader(archive))
+	if err != nil {
+		return err
+	}
+	defer gz.Close()
+	tr := tar.NewReader(gz)
+	for {
+		h, e := tr.Next()
+		if e == io.EOF {
+			return errors.New("Executor missing from verified release")
+		}
+		if e != nil {
+			return e
+		}
+		if h.Name != "xovi/inactive-extensions/qt-command-executor.so" || h.Typeflag != tar.TypeReg {
+			continue
+		}
+		data, e := io.ReadAll(tr)
+		if e != nil {
+			return e
+		}
+		_, e = run(stageExecutor, data)
+		return e
+	}
+}
+
 func dependencies(action string, run runner, ask prompt, fetch func() ([]byte, error)) (string, error) {
 	b, err := run(inventory, nil)
 	if err != nil {
@@ -89,6 +155,27 @@ func dependencies(action string, run runner, ask prompt, fetch func() ([]byte, e
 	}
 	if state == "incomplete" {
 		return "", errors.New(prefix + "Incomplete XOVI folder. Setup will not overwrite existing files.")
+	}
+	if state == "present" || state == "rebuild" {
+		status, e := run(executorStatus, nil)
+		if e != nil {
+			return "", e
+		}
+		switch strings.TrimSpace(string(status)) {
+		case "absent":
+			if action == "Check device" {
+				return prefix + "XOVI found. Missing qt-command-executor. Click Install dependencies to repair.", nil
+			}
+			if !ask("Download the verified ARM32 XOVI v19 package and add only the missing qt-command-executor to inactive-extensions? Existing mods will stay in place. Activation requires separate approval.") {
+				return "Cancelled.", nil
+			}
+			if e = repairExecutor(run, fetch); e != nil {
+				return "", e
+			}
+		case "available":
+		default:
+			return "", errors.New("Executor path conflict. Existing files were preserved.")
+		}
 	}
 	if state == "present" {
 		data, e := run("cat "+tablePath, nil)
@@ -128,12 +215,9 @@ func dependencies(action string, run runner, ask prompt, fetch func() ([]byte, e
 		return "Cancelled.", nil
 	}
 	if state == "missing" {
-		archive, e := fetch()
+		archive, e := verifiedRelease(fetch)
 		if e != nil {
 			return "", e
-		}
-		if fmt.Sprintf("%x", sha256.Sum256(archive)) != digest {
-			return "", errors.New("XOVI checksum mismatch. Nothing uploaded.")
 		}
 		if _, e = run(provision, archive); e != nil {
 			return "", e

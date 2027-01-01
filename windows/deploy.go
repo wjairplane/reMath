@@ -35,7 +35,7 @@ const inspect = device + `
 test -s xovi/extensions.d/qt-resource-rebuilder.so || { echo 'Click Install dependencies first' >&2; exit 1; }
 test -s xovi/exthome/qt-resource-rebuilder/hashtab || { echo 'Run XOVI rebuild_hashtable first' >&2; exit 1; }
 sed -n 's/^IMG_VERSION=//p' /etc/os-release | tr -d '"'
-if [ -s "$mod" ]; then echo active; elif [ -s "$inactive" ]; then echo inactive; mod="$inactive"; else echo 'Missing XOVI qt-command-executor' >&2; exit 1; fi
+if [ -s "$mod" ]; then echo active; elif [ -s "$inactive" ]; then echo inactive; mod="$inactive"; else echo 'Missing qt-command-executor. Click Install dependencies to repair' >&2; exit 1; fi
 LC_ALL=C grep -q AsyncCommandExecutor "$mod" || { echo 'XOVI needs AsyncCommandExecutor support' >&2; exit 1; }
 if [ -f remath/.installed ]; then echo installed; else echo absent; fi
 `
