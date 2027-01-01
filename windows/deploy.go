@@ -103,7 +103,10 @@ type runner func(string, []byte) ([]byte, error)
 type prompt func(string) bool
 
 func connect(ip, password string, trust prompt) (*ssh.Client, error) {
-	addr := net.JoinHostPort(ip, "22")
+	return connectAddress(net.JoinHostPort(ip, "22"), password, trust)
+}
+
+func connectAddress(addr, password string, trust prompt) (*ssh.Client, error) {
 	conn, err := net.DialTimeout("tcp", addr, 8*time.Second)
 	if err != nil {
 		return nil, err
