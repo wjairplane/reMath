@@ -4,6 +4,10 @@ An experimental XOVI modification for the **stock reMarkable 2 notebook**. Miles
 
 **Hardware status — unverified on 3.29.x.** Tested on a synthetic Qt menu and in ARM emulation. No tablet, firmware image or device hashtab was available. No recognition or calculation yet. The test writes three strokes near the physical screen center, independent of selection bounds. Never use this build in a valued notebook. It cannot verify document or page identity, free space, zoom, pan, layer or concurrent input.
 
+## Windows setup
+
+For a graphical installer with USB or Wi-Fi connection, password entry, device checks, installation, restart, test arming and removal, see [Windows setup](windows/README.md). The installer can enable a compatible inactive XOVI executor with your consent.
+
 ## Desktop first
 
 Linux or WSL2 with a C compiler, GNU tar and Python 3.11/3.12. Use a virtual environment.

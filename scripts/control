@@ -8,6 +8,12 @@ fail() { echo "$*" >&2; exit 1; }
 
 if [ "${1:-}" = uninstall ]; then
     [ -f "$home/.installed" ] || fail "No reMath installation"
+    mod=$xovi/extensions.d/qt-command-executor.so
+    inactive=$xovi/inactive-extensions/qt-command-executor.so
+    if [ -f "$home/.enabled-executor" ]; then
+     if cmp -s "$mod" "$inactive"; then rm -f "$mod"; fi
+     rm -f "$home/.enabled-executor"
+    fi
     rm -f "$patch" "$home/armed" "$home/pen" "$home/control" "$home/.installed"
     rmdir "$home"
     exit

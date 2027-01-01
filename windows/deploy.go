@@ -1,0 +1,241 @@
+package main
+
+import (
+	"archive/tar"
+	"bytes"
+	_ "embed"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"golang.org/x/crypto/ssh"
+	"net"
+	"regexp"
+	"strings"
+	"time"
+)
+
+//go:embed payload/pen
+var pen []byte
+
+//go:embed payload/control
+var control []byte
+
+//go:embed payload/menu.qmlpart
+var menu string
+
+const base = "/home/root/xovi"
+const tablePath = base + "/exthome/qt-resource-rebuilder/hashtab"
+const device = `set -eu
+[ "$(uname -m)" = armv7l ] && [ "$(cat /sys/devices/soc0/machine)" = "reMarkable 2.0" ] || { echo 'Expected reMarkable 2 (armv7l)' >&2; exit 1; }
+cd /home/root
+mod=xovi/extensions.d/qt-command-executor.so
+inactive=xovi/inactive-extensions/qt-command-executor.so
+`
+const inspect = device + `
+test -s xovi/extensions.d/qt-resource-rebuilder.so || { echo 'Install XOVI with qt-resource-rebuilder first' >&2; exit 1; }
+test -s xovi/exthome/qt-resource-rebuilder/hashtab || { echo 'Run XOVI rebuild_hashtable first' >&2; exit 1; }
+sed -n 's/^IMG_VERSION=//p' /etc/os-release | tr -d '"'
+if [ -s "$mod" ]; then echo active; elif [ -s "$inactive" ]; then echo inactive; mod="$inactive"; else echo 'Missing XOVI qt-command-executor' >&2; exit 1; fi
+LC_ALL=C grep -q AsyncCommandExecutor "$mod" || { echo 'XOVI needs AsyncCommandExecutor support' >&2; exit 1; }
+if [ -f remath/.installed ]; then echo installed; else echo absent; fi
+`
+const install = device + `
+umask 077
+stage=$(mktemp -d /home/root/remath-setup.XXXXXX)
+added=no
+cleanup() {
+ if [ "$added" = yes ] && cmp -s "$mod" "$inactive"; then rm -f "$mod"; fi
+ rm -f "$stage/pen" "$stage/control" "$stage/remath.qmd" "$stage/hashtab"
+ rmdir "$stage"
+}
+trap cleanup EXIT
+tar -xf - -C "$stage"
+chmod 700 "$stage/control" "$stage/pen"
+if [ ! -e "$mod" ]; then
+ test "$allow" = yes && test ! -L "$mod" || exit 1
+ cp "$inactive" "$mod"
+ added=yes
+fi
+(cd "$stage" && ./control install)
+if [ "$added" = yes ]; then touch remath/.enabled-executor; fi
+added=no
+`
+const remove = device + `
+test -f remath/.installed || { echo 'No reMath installation found' >&2; exit 1; }
+./remath/control uninstall
+`
+
+func patch(data []byte, version string) (string, error) {
+	bad := errors.New("Missing, stale or ambiguous menu table. Rebuild the XOVI hashtab on this firmware.")
+	if !regexp.MustCompile(`^3\.29(\.[0-9]+)+$`).MatchString(version) {
+		return "", errors.New("Only firmware 3.29.x is supported")
+	}
+	var key uint64
+	versions, paths := 0, 0
+	for len(data) > 0 {
+		if len(data) < 12 {
+			return "", bad
+		}
+		k := binary.BigEndian.Uint64(data)
+		n := int(binary.BigEndian.Uint32(data[8:]))
+		data = data[12:]
+		if n > len(data) {
+			return "", bad
+		}
+		v := string(data[:n])
+		data = data[n:]
+		if k == 17607111715072197239 {
+			versions++
+			if v != version {
+				return "", bad
+			}
+		}
+		if strings.HasPrefix(v, "/") && strings.HasSuffix(v, "/SelectionContextualMenu.qml") {
+			paths++
+			key = k
+		}
+	}
+	if versions != 1 || paths != 1 {
+		return "", bad
+	}
+	return fmt.Sprintf(`VERSION "%s"
+AFFECT [[%d]]
+    IMPORT net.asivery.CommandExecutor 1.0
+    TRAVERSE ?#root
+        LOCATE AFTER ALL
+        INSERT {
+%s
+        }
+    END TRAVERSE
+END AFFECT
+`, version, key, menu), nil
+}
+
+func bundle(table []byte, qmd string) ([]byte, error) {
+	var buf bytes.Buffer
+	w := tar.NewWriter(&buf)
+	for name, data := range map[string][]byte{"control": control, "pen": pen, "remath.qmd": []byte(qmd), "hashtab": table} {
+		if err := w.WriteHeader(&tar.Header{Name: name, Mode: 0600, Size: int64(len(data))}); err != nil {
+			return nil, err
+		}
+		if _, err := w.Write(data); err != nil {
+			return nil, err
+		}
+	}
+	err := w.Close()
+	return buf.Bytes(), err
+}
+
+type limited struct{ buf bytes.Buffer }
+
+func (b *limited) Write(p []byte) (int, error) {
+	if b.buf.Len()+len(p) > 32<<20 {
+		return 0, errors.New("Unexpectedly large device response")
+	}
+	return b.buf.Write(p)
+}
+
+type runner func(string, []byte) ([]byte, error)
+type prompt func(string) bool
+
+func connect(ip, password string, trust prompt) (*ssh.Client, error) {
+	addr := net.JoinHostPort(ip, "22")
+	conn, err := net.DialTimeout("tcp", addr, 8*time.Second)
+	if err != nil {
+		return nil, err
+	}
+	conn.SetDeadline(time.Now().Add(90 * time.Second))
+	cfg := &ssh.ClientConfig{User: "root", Auth: []ssh.AuthMethod{ssh.Password(password)}, HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
+		if !trust(ssh.FingerprintSHA256(key)) {
+			return errors.New("Device key not trusted")
+		}
+		return nil
+	}}
+	c, ch, r, err := ssh.NewClientConn(conn, addr, cfg)
+	if err != nil {
+		conn.Close()
+		return nil, err
+	}
+	return ssh.NewClient(c, ch, r), nil
+}
+func remote(c *ssh.Client) runner {
+	return func(cmd string, input []byte) ([]byte, error) {
+		s, e := c.NewSession()
+		if e != nil {
+			return nil, e
+		}
+		defer s.Close()
+		var out, stderr limited
+		s.Stdin = bytes.NewReader(input)
+		s.Stdout = &out
+		s.Stderr = &stderr
+		if e = s.Run(cmd); e != nil {
+			return nil, fmt.Errorf("%w  %s", e, strings.TrimSpace(stderr.buf.String()))
+		}
+		return out.buf.Bytes(), nil
+	}
+}
+
+func perform(action string, run runner, ask prompt) (string, error) {
+	switch action {
+	case "Restart UI":
+		if !ask("Close notebooks and finish syncing first. Restart xochitl now?") {
+			return "Cancelled.", nil
+		}
+		_, err := run(device+"systemctl restart xochitl", nil)
+		return "Restart requested. Check the tablet display.", err
+	case "Uninstall":
+		if !ask("Remove reMath and disable the unchanged executor if reMath enabled it? Other mods may depend on it.") {
+			return "Cancelled.", nil
+		}
+		_, err := run(remove, nil)
+		return "Removed. Use Restart UI after closing notebooks.", err
+	case "Arm test":
+		if !ask("Only on a disposable portrait page with the center blank. Authorize one write for 30 seconds?") {
+			return "Cancelled.", nil
+		}
+		_, err := run(device+"./remath/control arm disposable", nil)
+		return "Armed for 30 seconds. Tap Math, then Write 42 with a finger.", err
+	case "Check device", "Install":
+	default:
+		return "", errors.New("Unknown action")
+	}
+	info, e := run(inspect, nil)
+	if e != nil {
+		return "", e
+	}
+	fields := strings.Fields(string(info))
+	if len(fields) != 3 {
+		return "", errors.New("Unexpected device report")
+	}
+	table, e := run("cat "+tablePath, nil)
+	if e != nil {
+		return "", e
+	}
+	qmd, e := patch(table, fields[0])
+	if e != nil {
+		return "", e
+	}
+	summary := fmt.Sprintf("reMarkable 2   |   OS %s\r\nXOVI executor %s   |   reMath %s", fields[0], fields[1], fields[2])
+	if action == "Check device" {
+		return summary + "\r\nMenu table matched. Hardware behavior is unverified.", nil
+	}
+	if fields[2] != "absent" {
+		return summary + "\r\nUninstall before reinstalling.", nil
+	}
+	allow := "no"
+	msg := "Install experimental reMath? Close notebooks and finish syncing first."
+	if fields[1] == "inactive" {
+		allow = "yes"
+		msg += "\n\nThis will enable XOVI's bundled command executor. It lets QML mods run shell commands as root. Proceed only if you trust all installed mods."
+	}
+	if !ask(msg) {
+		return "Cancelled.", nil
+	}
+	payload, e := bundle(table, qmd)
+	if e != nil {
+		return "", e
+	}
+	_, e = run("allow="+allow+"\n"+install, payload)
+	return "Installed. Close notebooks, then click Restart UI.\r\nUse a disposable page for the first test.", e
+}
