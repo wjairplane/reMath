@@ -16,6 +16,7 @@ if [ "${1:-}" = uninstall ]; then
     fi
     "$home/pen" --stop >/dev/null 2>&1 || true
     rm -f "$home/session" "$home/ink.sock" "$patch" "$home/armed" "$home/pen" "$home/control" "$home/.installed"
+    rm -f "$home/update" "$home/next.json" "$home/backup.json" "$home/revision" "$home/pending" "$home/update.tmp" "$qrr/remath.qmd.tmp"
     rmdir "$home"
     exit
 fi
@@ -29,19 +30,31 @@ done
 [ -s "$qrr/hashtab" ] || fail "Missing XOVI hashtab"
 umask 077
 case "${1:-}" in
+    ota)
+        [ "$(cat "$home/.installed")" = "$version" ] || fail "Firmware changed"
+        [ ! -e "$home/ink.sock" ] || fail "Stop recording first"
+        case "$2" in
+            restart) exec systemctl --no-block restart xochitl ;;
+            check|apply|restore) exec "$home/update" "$2" ;;
+            *) fail "Unknown update action" ;;
+        esac ;;
     install)
         [ ! -e "$patch" ] && [ ! -e "$home" ] || fail "Already installed or conflicting files"
         [ -s remath.qmd ] && [ -x pen ] || fail "Missing patch or helper"
         grep -Fxq "VERSION \"$version\"" remath.qmd || fail "Patch version mismatch"
         cmp -s hashtab "$qrr/hashtab" || fail "Device hashtab changed"
         mkdir "$home"
-        trap 'rm -f "$home/pen" "$home/control" "$home/.installed" "$patch"; rmdir "$home"' EXIT
+        trap 'rm -f "$home/update" "$home/pen" "$home/control" "$home/.installed" "$patch"; rmdir "$home"' EXIT
+        if [ -x update ]; then cp update "$home/"; fi
         cp pen control "$home/"
         echo "$version" > "$home/.installed"
         cp remath.qmd "$patch"
         trap - EXIT
         ;;
     arm|mode|resume|end|check|recognize|answer|stop)
+        if [ "$1" != stop ] && [ "$1" != end ]; then
+            [ ! -e "$home/pending" ] || fail "Restore interrupted update"
+        fi
         [ "$(cat "$home/.installed")" = "$version" ] || fail "Firmware changed"
         session="$home/session"
         case "$1" in

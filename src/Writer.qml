@@ -78,6 +78,44 @@ Item {
         }
         MouseArea { anchors.fill: parent; onClicked: job.stopMode() }
     }
+    property string updateState: ""
+    property string updateVersion: ""
+    property bool updating: false
+    function updateAction(action) {
+        if (done || authorized || recording || updating || !valid()) return
+        if (action === "restore" && updateState !== "confirmRestore") {
+            updateState = "confirmRestore"
+            return
+        }
+        if (action === "restart" && updateState !== "confirmRestart") {
+            updateState = "confirmRestart"
+            return
+        }
+        expiry.stop()
+        updating = true
+        updateState = action
+        updater.arguments = ["ota", action]
+        try {
+            if (updater.startCommand(500)) return
+        } catch (e) { console.warn(e) }
+        updateFinished(1)
+    }
+    function updateFinished(code) {
+        updating = false
+        updateState = code === 10 ? "available" : code === 11 ? "current" :
+                      code === 12 ? "installed" : code === 0 && updateState === "restart" ? "restarting" : "error"
+        expiry.interval = 120000
+        expiry.restart()
+    }
+    AsyncCommandExecutor {
+        id: updater
+        command: "/home/root/remath/control"
+        onStdOutAvailable: function(output) {
+            if (/^[0-9.]+$/.test(output.trim())) job.updateVersion = output.trim()
+        }
+        onStdErrAvailable: function(errors) { console.warn("reMath update", errors) }
+        onExitCodeChanged: job.updateFinished(exitCode)
+    }
     function startNext() {
         modePrompt = false
         if (authorized || failure || done || recording || !valid()) return
@@ -265,7 +303,7 @@ Item {
     }
     Rectangle {
         width: 820
-        height: job.editing ? 442 : 162
+        height: job.editing ? 442 : (!job.authorized && !job.failure && !job.recording ? 244 : 162)
         x: (parent.width-width)/2
         y: job.answerY >= 0 && job.answerY < 650 ? 1872-height-105 : 96
         visible: job.waiting
@@ -352,6 +390,70 @@ Item {
                 text: job.modePrompt ? "Start up to 5 min" : "Math mode…"
             }
             MouseArea { anchors.fill: parent; onClicked: job.startMode() }
+        }
+        Rectangle {
+            visible: !job.authorized && !job.failure && !job.recording
+            y: 162
+            width: parent.width
+            height: 80
+            border.width: 1
+            Text { anchors.centerIn: parent; text: "reMath 4.1.1 · Updates"; font.pixelSize: 24 }
+            MouseArea { anchors.fill: parent; onClicked: { job.updateState = "menu"; expiry.restart() } }
+        }
+        Rectangle {
+            anchors.fill: parent
+            visible: job.updateState !== ""
+            z: 5
+            border.width: 2
+            radius: 10
+            MouseArea { anchors.fill: parent }
+            Text {
+                x: 20; y: 8; width: 700; height: 72
+                font.pixelSize: 26
+                minimumPixelSize: 16
+                fontSizeMode: Text.Fit
+                verticalAlignment: Text.AlignVCenter
+                text: job.updating ? (job.updateState === "check" ? "Checking GitHub…" : "Please wait…") :
+                      job.updateState === "available" ? "Install reMath " + job.updateVersion + " from GitHub?" :
+                      job.updateState === "current" ? "reMath is up to date" :
+                      job.updateState === "installed" ? "Installed · Save and sync before restarting" :
+                      job.updateState === "confirmRestart" ? "Restart notebook app now? Save and sync first." :
+                      job.updateState === "confirmRestore" ? "Restore the previous reMath files?" :
+                      job.updateState === "error" ? "Failed · Check Wi-Fi, clock or backup availability" :
+                      "reMath 4.1.1 · Wi-Fi required to check GitHub"
+            }
+            Text { x: 760; y: 12; text: "×"; font.pixelSize: 40; visible: !job.updating }
+            MouseArea {
+                x: 730; width: 88; height: 78; enabled: !job.updating
+                onClicked: job.finish("updates closed")
+            }
+            Repeater {
+                model: job.updating ? [] : job.updateState === "available" ? ["apply","back"] :
+                       job.updateState === "confirmRestore" ? ["restore","back"] :
+                       job.updateState === "confirmRestart" ? ["restart","back"] :
+                       job.updateState === "installed" ? ["restart","back"] : ["check","restore","restart"]
+                Rectangle {
+                    width: 810 / (job.updateState === "available" ||
+                        job.updateState === "installed" || job.updateState.indexOf("confirm") === 0 ? 2 : 3)
+                    x: 5 + index * width; y: 86; height: 148
+                    border.width: 1
+                    Text {
+                        anchors.centerIn: parent
+                        font.pixelSize: 24
+                        text: modelData === "check" ? "Check updates" : modelData === "apply" ? "Install" :
+                              modelData === "back" ? "Back" : modelData === "restart" ?
+                              (job.updateState === "confirmRestart" ? "Restart now" : "Restart UI…") :
+                              (job.updateState === "confirmRestore" ? "Restore" : "Roll back…")
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (modelData === "back") job.updateState = "menu"
+                            else job.updateAction(modelData)
+                        }
+                    }
+                }
+            }
         }
         Grid {
             y: 80+82

@@ -98,9 +98,20 @@ for name,content in {
         property string command
         property var arguments
         property bool running: false
+        signal stdOutAvailable(string output)
         signal stdErrAvailable(string errors)
         property int exitCode: -1
         function startCommand(ms) {
+            if (this.arguments[0] === "ota") {
+                running = true
+                var action = this.arguments[1]
+                Qt.callLater(function() {
+                    running = false
+                    if (action === "check") stdOutAvailable("4.1.2")
+                    exitCode = action === "check" ? 10 : 12
+                })
+                return true
+            }
             running = true
             parent.parent.sent = this.arguments.join(",")
             parent.parent.writes++
@@ -245,6 +256,20 @@ def choose():
     for _ in range(2):
         assert QMetaObject.invokeMethod(button,"choose")
     return doc.findChild(QObject,"remathWriter")
+panel=choose()
+def update(action):
+    assert QMetaObject.invokeMethod(panel,"updateAction",Q_ARG("QVariant",action))
+    QTest.qWait(100)
+    return panel.property("updateState")
+panel.setProperty("updateState","menu")
+QTest.qWait(50)
+assert update("check")=="available" and panel.property("updateVersion")=="4.1.2"
+assert update("apply")=="installed"
+assert update("restart")=="confirmRestart"
+assert update("restore")=="confirmRestore"
+assert doc.property("writes")==0
+QMetaObject.invokeMethod(panel,"finish",Q_ARG("QVariant","close"))
+QTest.qWait(100)
 mode=choose()
 for _ in range(2):
     assert QMetaObject.invokeMethod(mode,"startMode")
