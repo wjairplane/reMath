@@ -6,7 +6,7 @@ An experimental XOVI modification for the **stock reMarkable 2 notebook**. Miles
 
 ## Windows setup
 
-For a graphical installer with USB or Wi-Fi connection, password entry, device checks, installation, restart, test arming and removal, see [Windows setup](windows/README.md). The installer can enable a compatible inactive XOVI executor with your consent.
+For a graphical installer with USB or Wi-Fi connection, password entry, device checks, installation, restart, test arming and removal, see [Windows setup](windows/README.md). On a stock rM2, choose **Check device → Install dependencies → Install → Start XOVI**. Setup downloads the pinned ARM32 XOVI release, builds the firmware table and asks before enabling the executor. AppLoad is optional. After a reboot, click Start XOVI again. The manual instructions below assume XOVI is already installed.
 
 ## Desktop first
 

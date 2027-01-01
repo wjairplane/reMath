@@ -32,7 +32,7 @@ mod=xovi/extensions.d/qt-command-executor.so
 inactive=xovi/inactive-extensions/qt-command-executor.so
 `
 const inspect = device + `
-test -s xovi/extensions.d/qt-resource-rebuilder.so || { echo 'Install XOVI with qt-resource-rebuilder first' >&2; exit 1; }
+test -s xovi/extensions.d/qt-resource-rebuilder.so || { echo 'Click Install dependencies first' >&2; exit 1; }
 test -s xovi/exthome/qt-resource-rebuilder/hashtab || { echo 'Run XOVI rebuild_hashtable first' >&2; exit 1; }
 sed -n 's/^IMG_VERSION=//p' /etc/os-release | tr -d '"'
 if [ -s "$mod" ]; then echo active; elif [ -s "$inactive" ]; then echo inactive; mod="$inactive"; else echo 'Missing XOVI qt-command-executor' >&2; exit 1; fi
@@ -144,7 +144,7 @@ func connect(ip, password string, trust prompt) (*ssh.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	conn.SetDeadline(time.Now().Add(90 * time.Second))
+	conn.SetDeadline(time.Now().Add(8 * time.Minute))
 	cfg := &ssh.ClientConfig{User: "root", Auth: []ssh.AuthMethod{ssh.Password(password)}, HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
 		if !trust(ssh.FingerprintSHA256(key)) {
 			return errors.New("Device key not trusted")
@@ -178,6 +178,30 @@ func remote(c *ssh.Client) runner {
 
 func perform(action string, run runner, ask prompt) (string, error) {
 	switch action {
+	case "Install dependencies", "Check device":
+		return dependencies(action, run, ask, download)
+	case "Start XOVI", "Stock UI":
+		script := "./xovi/stock"
+		if action == "Start XOVI" {
+			if _, err := run(device+`test -x ./xovi/start && test -s xovi/exthome/qt-resource-rebuilder/hashtab && grep -Eq '^IMG_VERSION="?3[.]29[.]' /etc/os-release`, nil); err != nil {
+				return "", errors.New("Install dependencies first")
+			}
+			script = "./xovi/start"
+		}
+		if !ask(action + " will restart xochitl. Close notebooks and finish syncing first. Continue?") {
+			return "Cancelled.", nil
+		}
+		_, err := run(device+script+" && sleep 3 && systemctl is-active --quiet xochitl", nil)
+		if err != nil {
+			return "", err
+		}
+		if action == "Start XOVI" {
+			if _, err = run(device+`pid=$(systemctl show xochitl -p MainPID --value)
+grep -q '/home/root/xovi/xovi.so' "/proc/$pid/maps"`, nil); err != nil {
+				return "", errors.New("Could not verify XOVI in xochitl. Check the display. Use Stock UI or reboot if needed.")
+			}
+		}
+		return action + " requested. Check the tablet display.", nil
 	case "Restart UI":
 		if !ask("Close notebooks and finish syncing first. Restart xochitl now?") {
 			return "Cancelled.", nil
@@ -196,7 +220,7 @@ func perform(action string, run runner, ask prompt) (string, error) {
 		}
 		_, err := run(device+"./remath/control arm disposable", nil)
 		return "Armed for 30 seconds. Tap Math, then Write 42 with a finger.", err
-	case "Check device", "Install":
+	case "Install":
 	default:
 		return "", errors.New("Unknown action")
 	}
@@ -217,9 +241,6 @@ func perform(action string, run runner, ask prompt) (string, error) {
 		return "", e
 	}
 	summary := fmt.Sprintf("reMarkable 2   |   OS %s\r\nXOVI executor %s   |   reMath %s", fields[0], fields[1], fields[2])
-	if action == "Check device" {
-		return summary + "\r\nMenu table matched. Hardware behavior is unverified.", nil
-	}
 	if fields[2] != "absent" {
 		return summary + "\r\nUninstall before reinstalling.", nil
 	}
@@ -237,5 +258,5 @@ func perform(action string, run runner, ask prompt) (string, error) {
 		return "", e
 	}
 	_, e = run("allow="+allow+"\n"+install, payload)
-	return "Installed. Close notebooks, then click Restart UI.\r\nUse a disposable page for the first test.", e
+	return "Installed. Close notebooks, then click Start XOVI.\r\nUse a disposable page for the first test.", e
 }

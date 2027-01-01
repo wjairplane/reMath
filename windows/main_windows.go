@@ -34,6 +34,9 @@ func main() {
 		busy = true
 		form.SetEnabled(false)
 		status.SetText("Connecting to " + ip + " ...")
+		if action == "Install dependencies" {
+			status.SetText("Preparing XOVI. Keep connected and unlock the tablet when prompted. This can take several minutes.")
+		}
 		go func() {
 			client, err := connect(ip, pw, func(fp string) bool {
 				if saved := trusted[ip]; saved != "" {
@@ -60,7 +63,7 @@ func main() {
 		return PushButton{Text: name, MinSize: Size{88, 34}, OnClicked: func() { start(name) }}
 	}
 	err := (MainWindow{
-		AssignTo: &window, Title: "reMath Setup", MinSize: Size{550, 445},
+		AssignTo: &window, Title: "reMath Setup", MinSize: Size{590, 500},
 		Font:   Font{Family: "Segoe UI", PointSize: 10},
 		Layout: VBox{Margins: Margins{24, 20, 24, 22}, Spacing: 12},
 		Children: []Widget{
@@ -73,7 +76,10 @@ func main() {
 				}},
 				Label{Text: "USB uses 10.11.99.1. For Wi-Fi, enter the tablet’s local IP."},
 				Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{
-					button("Check device"), button("Install"), button("Restart UI"), button("Arm test"), button("Uninstall"),
+					button("Check device"), button("Install dependencies"), button("Install"), button("Start XOVI"),
+				}},
+				Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{
+					button("Arm test"), button("Restart UI"), button("Stock UI"), button("Uninstall"),
 				}},
 			}},
 			TextEdit{AssignTo: &status, ReadOnly: true, VScroll: true, MinSize: Size{460, 98}, Text: "Connect your tablet and click Check device.\r\nThe password stays in memory only while this app is open."},

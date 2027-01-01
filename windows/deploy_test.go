@@ -47,6 +47,10 @@ func TestDevice(t *testing.T) {
 				t.Fatal(e)
 			}
 		}
+		for _, name := range []string{"start", "stock", "rebuild_hashtable", "xovi.so"} {
+			put("xovi/"+name, []byte("fixture"))
+			os.Chmod(dir+"/xovi/"+name, 0700)
+		}
 		put("model", []byte("reMarkable 2.0"))
 		put("os-release", []byte("IMG_VERSION=3.29.1.2\n"))
 		put("xovi/exthome/qt-resource-rebuilder/hashtab", fixture())
