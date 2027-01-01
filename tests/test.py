@@ -90,8 +90,8 @@ source = patched[patched.index("Rectangle"):].replace("import net.asivery.Comman
 scene = (out/"applied/qml/DocumentView.qml").read_text().replace("import net.asivery.CommandExecutor 1.0","")
 for name,content in {
     "SelectionContextualMenu": source,
-    "CommandExecutor": """QtObject {
-        function executeCommand(cmd, args) { return JSON.stringify({stdout:"ready"}) }
+    "CommandExecutor": """Item {
+        function executeCommand(cmd, args) { return JSON.stringify({stdout: parent.parent.parent.armed ? "ready" : ""}) }
     }
 """,
     "AsyncCommandExecutor": """Item {
@@ -123,6 +123,10 @@ def create():
     doc=component.create()
     doc.setParentItem(win.contentItem())
     win.show()
+    for _ in range(80):
+        QTest.qWait(20)
+        if doc.findChild(QObject,"remathAction"):
+            break
     return doc
 root = create()
 QTest.qWait(130)
@@ -146,11 +150,9 @@ for portrait in [False, True]:
         root.setProperty("toolbarGesture", 1)
         assert QMetaObject.invokeMethod(root.property("sceneController"),"clearSelectedItems")
         QTest.qWait(600)
-        assert job.property("captured"), job.property("failure")
-        assert job.property("sample").count("1") > 50
+        assert job.property("authorized")
         screen=windows[0].grabWindow()
         assert screen.save("build/selection-preview.png")
-        assert any(screen.pixelColor(x,y).lightness()<100 for x in range(390,620,2) for y in range(115,200,2)), "missing ink preview"
         assert screen.pixelColor(341,570).lightness()<100, "missing output outline"
         assert root.property("writes") == 0
         assert QMetaObject.invokeMethod(job, "confirm")
@@ -190,36 +192,31 @@ for change in ("rotation", "eraser"):
     check_toolbar(cancelled)
 print("Toolbar bindings preserved after writing and cancellation")
 
-for case in ("side", "blocked", "changed", "occupied", "empty", "edge"):
-    doc = create()
+from PySide6.QtCore import QRectF
+for rect,target in [
+    (QRectF(210.963,115.92,178.63,111.4),(211,272)),
+    (QRectF(350,1600,220,80),(614,1595)),
+    (QRectF(1200,1650,100,110),None)
+]:
+    doc=create()
     QTest.qWait(130)
-    doc.setProperty("blocked",case in ("side","blocked"))
-    doc.setProperty("sideBlocked",case=="blocked")
-    if case=="empty":
-        doc.setProperty("markX",700)
-    if case=="edge":
-        from PySide6.QtCore import QRectF
-        doc.setProperty("viewSelectionRect",QRectF(1200,1650,100,110))
-    button = doc.findChild(QObject,"remathAction")
+    job=doc.findChild(QObject,"remathAction")
+    doc.setProperty("viewSelectionRect",rect)
+    doc.setProperty("armed",False)
     for _ in range(2):
-        assert QMetaObject.invokeMethod(button,"choose")
-    job = doc.findChild(QObject,"remathWriter")
+        assert QMetaObject.invokeMethod(job,"choose")
+    writer=doc.findChild(QObject,"remathWriter")
+    assert writer and not writer.property("authorized")
+    if target:
+        assert (writer.property("answerX"),writer.property("answerY"))==target
+    else:
+        assert writer.property("failure")
     doc.setProperty("toolbarTool",15)
     doc.setProperty("toolbarGesture",1)
-    QMetaObject.invokeMethod(doc.property("sceneController"),"clearSelectedItems")
-    QTest.qWait(600)
-    if case in ("side","changed","occupied"):
-        assert job.property("captured")
-        if case=="changed":
-            doc.setProperty("markX",420)
-        if case=="occupied":
-            doc.setProperty("blocked",True)
-        QMetaObject.invokeMethod(job,"confirm")
-        QTest.qWait(600)
-    if case=="side":
-        assert doc.property("sent")=="place,614,415",doc.property("sent")
-    else:
-        assert job.property("failure"),case
-        assert doc.property("writes")==0,case
+    QMetaObject.invokeMethod(writer,"confirm")
+    QTest.qWait(320)
+    assert doc.property("writes")==0
     windows[-1].close()
-print("Placement, occupied bounds and changed-crop checks passed")
+for token in ("grabToImage","Canvas {","getImageData","drawImage"):
+    assert token not in (out/"test.qmd").read_text()
+print("Hardware bounds, edge placement, unarmed mode and capture exclusion passed")

@@ -223,6 +223,14 @@ grep -q '/home/root/xovi/xovi.so' "/proc/$pid/maps"`, nil); err != nil {
 				return "", errors.New("Could not verify XOVI in xochitl. Check the display. Use Stock UI or reboot if needed.")
 			}
 		}
+		if action == "Stock UI" {
+			if _, err = run(device+`pid=$(systemctl show xochitl -p MainPID --value)
+test "$pid" -gt 0 || exit 1
+if grep -q '/xovi[.]so' "/proc/$pid/maps"; then exit 1; else test "$?" = 1; fi`, nil); err != nil {
+				return "", errors.New("Could not confirm stock UI. Keep Arm test off and check for a separate XOVI starter.")
+			}
+			return "Stock UI verified. XOVI is absent from the running xochitl process.", nil
+		}
 		return action + " requested. Check the tablet display.", nil
 	case "Restart UI":
 		if !ask("Close notebooks and finish syncing first. Restart xochitl now?") {
@@ -241,7 +249,7 @@ grep -q '/home/root/xovi/xovi.so' "/proc/$pid/maps"`, nil); err != nil {
 			return "Cancelled.", nil
 		}
 		_, err := run(device+"./remath/control arm disposable", nil)
-		return "Armed for 30 seconds. Tap Math, Preview, then choose Ballpoint. Check the crop and outline before tapping Write 42.", err
+		return "Armed for 30 seconds. Tap Math, Placement, then choose Ballpoint. Check the box is empty before writing.", err
 	case "Writer logs":
 		output, e := run(device+`journalctl -u xochitl -n 600 --no-pager | grep -i 'remath' | tail -10`, nil)
 		if e != nil {

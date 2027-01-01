@@ -41,6 +41,7 @@ Item {
     property bool portrait: true
     property int toolbarTool: 11
     property int toolbarGesture: 6
+    property bool armed: true
     property int writes: 0
     property int clears: 0
     property QtObject sceneController: QtObject {

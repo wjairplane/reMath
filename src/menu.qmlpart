@@ -17,7 +17,7 @@ property Component reMathFactory: Component {
         onVisibleChanged: { if (!visible) confirmWrite = false }
         Text {
             anchors.centerIn: parent
-            text: mathAction.confirmWrite ? "Preview" : "Math"
+            text: mathAction.confirmWrite ? "Placement" : "Math"
             font.pixelSize: 26
             color: tap.pressed ? "white" : "black"
         }
@@ -60,10 +60,6 @@ property Component reMathFactory: Component {
             var bounds = Qt.rect(rect.x, rect.y, rect.width, rect.height)
             console.log("reMath selection", count, bounds, handler.sceneSelectionRect)
             var check = JSON.parse(guard.executeCommand("/home/root/remath/control", ["check"]))
-            if (check.stdout.trim() !== "ready") {
-                console.warn("reMath not armed", check.stderr)
-                return
-            }
             try {
                 if (typeof view.reMathCreateWriter === "function")
                     pending = view.reMathCreateWriter(view)
@@ -71,7 +67,7 @@ property Component reMathFactory: Component {
                     console.warn("reMath using local writer")
                     pending = Qt.createQmlObject(__REMATH_WRITER__, view, "reMathWriter.qml")
                 }
-                pending.begin(view, bounds)
+                pending.begin(view, bounds, check.stdout.trim() === "ready")
             } catch (error) {
                 console.warn("reMath writer creation failed", error)
                 pending = null

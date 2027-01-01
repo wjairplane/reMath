@@ -1,8 +1,8 @@
 # reMath
 
-An experimental XOVI modification for the **stock reMarkable 2 notebook**. Milestone 2 reads the lasso bounds, shows a crop of the rendered handwriting and places three test strokes spelling **42** below the selection or to its right. Recognition and calculation come later.
+An experimental XOVI modification for the **stock reMarkable 2 notebook**. Milestone 2 reads the lasso bounds, shows an outline without capturing the screen and can place three test strokes spelling **42** below the selection or to its right. Recognition and calculation come later.
 
-**Device status.** The user confirmed the Math button and fixed-position Writer v4 trial on their tablet. The new selection and placement flow has passed desktop Qt and ARM emulation tests only. Start in a disposable portrait notebook, with a plain white page, normal zoom and no scrolling. It requires a full 1404 × 1872 view. The visible rectangle may include nearby marks, PDF content and other layers. Ordered stroke data and precise page identity are still unverified.
+**Device status.** The user confirmed the Math button and fixed-position Writer v4 trial on their tablet. The new selection and placement flow has passed desktop Qt and ARM emulation tests only. Start in a disposable portrait notebook, with a plain white page, normal zoom and no scrolling. It requires a full 1404 × 1872 view. The previous capture build was associated with an xochitl restart. This build does not check for existing ink. First try Math → Placement without arming. Cancel with ×. Ordered stroke data and precise page identity are still unverified.
 
 **Upgrading from Writer v4.** Close notebooks, finish syncing, then use Install in the new Windows app to update the helper, control script and menu together. Click Restart UI if XOVI is active, or Start XOVI after a reboot. Do not mix old and new package files. To revert, uninstall reMath first, then install the previous package built from commit 3fc562c.
 
@@ -58,7 +58,7 @@ systemctl restart xochitl
 /home/root/remath/control arm disposable
 ```
 
-4. Within 30 seconds **use a finger** to tap **Math** then **Preview** within five seconds. Select Ballpoint from the tablet toolbar. Check the crop and the outlined destination. Tap **Write 42 in outlined area** only if both look correct. Tap × to cancel or wait 20 seconds. Keep hands and pen away until finished. Do not navigate, rotate, switch tools or touch the page during the write. The permit is consumed even if the final digitizer check fails. If the tool looks wrong, manually select a pen again.
+4. Within 30 seconds **use a finger** to tap **Math** then **Placement** within five seconds. Select Ballpoint from the tablet toolbar. Confirm only if the outlined box is empty. Tap × to cancel or wait 20 seconds. Keep hands and pen away until finished. Do not navigate, rotate, switch tools or touch the page during the write. The permit is consumed even if the final digitizer check fails. If the tool looks wrong, manually select a pen again.
 5. Record firmware build and results. Confirm original ink intact, lasso/move/resize, erasing individual strokes, copy/paste, undo/redo (possibly per stroke), layer visibility, reopen after saving, PDF export and normal sync on a second client. A visible 42 alone does not establish persistence.
 
 ## Recovery and removal
@@ -73,14 +73,14 @@ systemctl restart xochitl
 If xochitl fails to launch, remove only /home/root/xovi/exthome/qt-resource-rebuilder/remath.qmd over SSH and restart xochitl. Run uninstall to remove remaining installed files. This leaves user ink, XOVI and its dependencies unchanged.
 
 - **No button** — inspect `journalctl -u xochitl -n 200` for QMLDiff, CommandExecutor and reMath errors. The patch assumes SelectionContextualMenu.qml has an object with id root. If the actual top-level type is known, pass that type as the final argument to prepare.py instead of relying on this selector. Do not guess or reuse another firmware’s patch.
-- **No preview or wrong crop** — cancel. Check Writer logs for selection, view, crop and refusal messages. A blank capture can mean the document renderer omits ink. Do not proceed with an inaccurate preview.
+- **Wrong outline** — cancel. Check Writer logs for selection, view, placement and refusal messages.
 - **No strokes** — inspect the same log. Exit 3 indicates a missing/expired permit, 4 a busy or incompatible digitizer, 5 interrupted or failed output. Check `/home/root/remath/pen --probe` with stylus away. Do not redirect writes to other input devices.
 - **Wrong placement, joined strokes or lasso gestures** — stop testing. Save the exact OS build, tool state and observations. Uninstall before firmware updates.
 
 ## Roadmap
 
 1. Preserve the user-tested manual pen workflow and verify persistence, layer behavior, export and sync.
-2. Validate the crop and placement on hardware. Investigate ordered stroke access, exact page identity and calibration across zoom, scroll and rotation.
+2. Validate placement on hardware. Investigate ordered stroke access, exact page identity and calibration across zoom, scroll and rotation.
 3. Add offline arithmetic recognition, correction and exact/numeric evaluation including roots and equations.
 4. Render mathematical layouts and optional personalized pressure-aware glyphs.
 5. Extend symbolic operations, variable dependencies and editable plots.
