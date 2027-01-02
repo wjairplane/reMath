@@ -1,6 +1,10 @@
 # reMath
 
-Offline handwriting arithmetic inside the original reMarkable 2 notebook. **4.2.0 is experimental.** Review every expression before writing.
+Offline handwriting arithmetic inside the original reMarkable 2 notebook. **4.2.1 is experimental.** Review every expression before writing.
+
+## 4.2.1 selection fix
+
+The lasso item count no longer truncates the list of recorded pen contacts. If the reported count differs from the enclosed strokes, check the reading in Edit before tapping Done. Items counts native selection items, Strokes counts enclosed pen contacts and Groups counts proposed symbols. A two-stroke plus in `2+3` normally gives four strokes and three groups. An expression without an arithmetic operator cannot be written. Tap Clear and re-enter it, or record again in a blank area. Earlier ink or erased strokes inside the selection may still affect the result.
 
 ## 4.2.0 recognition and corrections
 

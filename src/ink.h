@@ -264,21 +264,30 @@ static char symbol(Line **s, int n, int l, int t, int r, int b, int height) {
 static int by_x(const void *a, const void *b) {
     return (*(Line *const *)a)->l - (*(Line *const *)b)->l;
 }
-static void recognize(Ink *ink, int x, int y, int w, int h, int count, char result[25]) {
+typedef struct {
+    char text[25];
+    int enclosed, groups;
+} Reading;
+
+static void recognize(Ink *ink, int x, int y, int w, int h, Reading *reading) {
+    char *result = reading->text;
     Line *picked[MAX_LINES];
     int n = 0, k = 0;
     result[0] = 0;
-    // Prefer recent enclosed strokes. Ignore the enclosing lasso and toolbar taps.
+    // Native selection items need not correspond one-to-one to pen contacts.
+    // Report a mismatch to the reviewer instead of dropping the earliest ink.
     for (int i = ink->n - 1; i >= 0; i--) {
         Line *s = &ink->lines[i];
         if (!s->n || s->l < x - 20 || s->t < y - 20 || s->r > x + w + 20 || s->b > y + h + 20)
             continue;
         if (s->r - s->l >= w - 8 && s->b - s->t >= h - 8 && w > h * 13 / 10)
             continue;
+        int cx = (s->l + s->r) / 2, cy = (s->t + s->b) / 2;
+        if (cx < x - 4 || cx > x + w + 4 || cy < y - 4 || cy > y + h + 4)
+            continue;
         picked[n++] = s;
-        if (count > 0 && n == count)
-            break;
     }
+    reading->enclosed = n;
     qsort(picked, n, sizeof *picked, by_x);
     for (int i = 0; i < n;) {
         if (k == 24) {
@@ -301,6 +310,7 @@ static void recognize(Ink *ink, int x, int y, int w, int h, int count, char resu
         result[k++] = symbol(picked + i, j - i, l, t, r, b, h);
         i = j;
     }
+    reading->groups = k;
     result[k] = 0;
     for (int i = 0; i < k; i++)
         if (result[i] == '|') {

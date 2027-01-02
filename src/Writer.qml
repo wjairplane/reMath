@@ -129,7 +129,11 @@ Item {
         expiry.interval = 3500
         expiry.restart()
     }
-    readonly property string answer: calculate(expression)
+    property var strokeStats: []
+    readonly property bool countMismatch: strokeStats.length === 3 && Number(strokeStats[0]) > 0 &&
+                                          strokeStats[0] !== strokeStats[1]
+    readonly property bool missingOperator: !!expression && !/[0-9)][+*\/-]/.test(expression)
+    readonly property string answer: missingOperator ? "" : calculate(expression)
 
     // Bounded recursive descent. No execution of input as JavaScript.
     function calculate(s) {
@@ -190,7 +194,7 @@ Item {
         if (!editing || !waiting) return
         if (k === "Done") {
             selectedChar = expression.indexOf("?")
-            if (selectedChar < 0) editing = false
+            if (selectedChar < 0 && answer) editing = false
             return
         }
         if (k === "Clear") expression = ""
@@ -216,7 +220,7 @@ Item {
     }
     function begin(document, selection, armed, reading) {
         expression = reading || ""
-        editing = armed && !answer
+        editing = armed && (!answer || countMismatch)
         selectedChar = expression.indexOf("?")
         authorized = armed
         view = document
@@ -318,9 +322,9 @@ Item {
         width: 820
         property int stripHeight: job.expression.length > 12 ? 136 : 68
         id: panel
-        height: job.editing ? 442 + stripHeight : (!job.authorized && !job.failure && !job.recording ? 244 : 162)
+        height: job.editing ? 490 + stripHeight : (!job.authorized && !job.failure && !job.recording ? 244 : 162)
         x: (parent.width-width)/2
-        y: job.answerY >= 0 && job.answerY < 700 ? 1872-height-105 : 96
+        y: job.answerY >= 0 && job.answerY < 750 ? 1872-height-105 : 96
         visible: job.waiting
         color: "white"
         border.width: 2
@@ -412,7 +416,7 @@ Item {
             width: parent.width
             height: 80
             border.width: 1
-            Text { anchors.centerIn: parent; text: "reMath 4.2.0 · Updates"; font.pixelSize: 24 }
+            Text { anchors.centerIn: parent; text: "reMath 4.2.1 · Updates"; font.pixelSize: 24 }
             MouseArea { anchors.fill: parent; onClicked: { job.updateState = "menu"; expiry.restart() } }
         }
         Rectangle {
@@ -435,7 +439,7 @@ Item {
                       job.updateState === "confirmRestart" ? "Restart notebook app now? Save and sync first." :
                       job.updateState === "confirmRestore" ? "Restore the previous reMath files?" :
                       job.updateState === "error" ? "Failed · Check Wi-Fi, clock or backup availability" :
-                      "reMath 4.2.0 · Wi-Fi required to check GitHub"
+                      "reMath 4.2.1 · Wi-Fi required to check GitHub"
             }
             Text { x: 760; y: 12; text: "×"; font.pixelSize: 40; visible: !job.updating }
             MouseArea {
@@ -470,9 +474,21 @@ Item {
                 }
             }
         }
+        Text {
+            x: 16
+            y: 166
+            width: 790
+            height: 40
+            visible: job.editing
+            font.pixelSize: 23
+            fontSizeMode: Text.Fit
+            text: (job.missingOperator ? "Missing operator" : job.countMismatch ? "Check all symbols" : "Review") +
+                  (job.strokeStats.length === 3 ? "  ·  Items " + job.strokeStats[0] +
+                   "  ·  Strokes " + job.strokeStats[1] + "  ·  Groups " + job.strokeStats[2] : "")
+        }
         Grid {
             x: 14
-            y: 162
+            y: 210
             columns: 12
             visible: job.editing
             Repeater {
@@ -493,7 +509,7 @@ Item {
             }
         }
         Grid {
-            y: 162 + panel.stripHeight
+            y: 210 + panel.stripHeight
             x: 10
             columns: 5
             visible: job.editing

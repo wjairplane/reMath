@@ -42,12 +42,14 @@ static int request_ink(Request q) {
     if (send(s, &q, sizeof q, MSG_NOSIGNAL) != sizeof q)
         return 6;
     struct pollfd p = {s, POLLIN, 0};
-    char answer[25] = {0};
-    if (poll(&p, 1, 1200) <= 0 || recv(s, answer, 24, 0) <= 0)
+    Reading answer = {0};
+    if (poll(&p, 1, 1200) <= 0 || recv(s, &answer, sizeof answer, 0) != sizeof answer)
         return 6;
     close(s);
-    if (q.w)
-        puts(answer);
+    if (q.w) {
+        fprintf(stderr, "%d,%d,%d\n", q.count, answer.enclosed, answer.groups);
+        puts(answer.text);
+    }
     return 0;
 }
 
@@ -85,14 +87,14 @@ static int serve(int dev, int server) {
             if (client < 0)
                 break;
             Request q;
-            char answer[25] = {0};
+            Reading answer = {0};
             struct pollfd wait = {client, POLLIN, 0};
             if (poll(&wait, 1, 250) > 0 && recv(client, &q, sizeof q, 0) == sizeof q) {
                 if (q.w > 0 && q.w <= 1404 && q.h > 0 && q.h <= 1872 && q.x >= 0 && q.x <= 1404 &&
                     q.y >= 0 && q.y <= 1872)
-                    recognize(&r.ink, q.x, q.y, q.w, q.h, q.count, answer);
+                    recognize(&r.ink, q.x, q.y, q.w, q.h, &answer);
                 unlink(INK_SOCKET);
-                send(client, answer, sizeof answer, MSG_NOSIGNAL);
+                send(client, &answer, sizeof answer, MSG_NOSIGNAL);
                 close(client);
                 return 0;
             }
@@ -165,8 +167,8 @@ static int ink_command(int argc, char **argv) {
     int type, code, value;
     while (scanf("%d%d%d", &type, &code, &value) == 3)
         record_event(&r, (struct input_event){.type = type, .code = code, .value = value});
-    char answer[25];
-    recognize(&r.ink, q.x, q.y, q.w, q.h, q.count, answer);
-    puts(answer);
+    Reading answer = {0};
+    recognize(&r.ink, q.x, q.y, q.w, q.h, &answer);
+    puts(answer.text);
     return 0;
 }

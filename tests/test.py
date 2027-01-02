@@ -91,7 +91,7 @@ scene = (out/"applied/qml/DocumentView.qml").read_text().replace("import net.asi
 for name,content in {
     "SelectionContextualMenu": source,
     "CommandExecutor": """Item {
-        function executeCommand(cmd, args) { return JSON.stringify({stdout: ["mode","resume","arm"].indexOf(args[0])>=0 ? "recording" : args[0]==="recognize" ? "2+3" : (parent.parent.parent.armed ? "ready" : "")}) }
+        function executeCommand(cmd, args) { return JSON.stringify({stderr: args[0]==="recognize" && parent.parent.parent.writes === 2 ? "2,4,3" : "", stdout: ["mode","resume","arm"].indexOf(args[0])>=0 ? "recording" : args[0]==="recognize" ? "2+3" : (parent.parent.parent.armed ? "ready" : "")}) }
     }
 """,
     "AsyncCommandExecutor": """Item {
@@ -173,6 +173,10 @@ for portrait in [False, True]:
         assert job.property("waiting")
         job.setProperty("editing",True)
         from PySide6.QtCore import Q_ARG
+        job.setProperty("expression","13")
+        assert job.property("missingOperator") and not job.property("answer")
+        QMetaObject.invokeMethod(job,"keyPress",Q_ARG("QVariant","Done"))
+        assert job.property("editing")
         job.setProperty("expression","8?2")
         assert QMetaObject.invokeMethod(job,"keyPress",Q_ARG("QVariant","Done"))
         assert job.property("editing") and job.property("selectedChar")==1
@@ -296,7 +300,11 @@ for n in (1,2):
     assert doc.property("writes")==n and not mode.property("paused")
 doc.setProperty("toolbarTool",11)
 doc.setProperty("toolbarGesture",6)
-assert choose().property("waiting")
+review=choose()
+assert review.property("waiting") and review.property("countMismatch")
+assert review.property("editing") and review.property("answer")=="5"
+QMetaObject.invokeMethod(review,"keyPress",Q_ARG("QVariant","Done"))
+assert not review.property("editing")
 QMetaObject.invokeMethod(mode,"stopMode")
 QTest.qWait(100)
 assert not doc.findChild(QObject,"remathSession") and not doc.findChild(QObject,"remathWriter")

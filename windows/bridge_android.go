@@ -46,7 +46,7 @@ func dispatch() (string, error) {
 	defer client.Close()
 	run := remote(client)
 	if action == "Install" {
-		_, err := run(device+`if [ -f remath/revision ] && [ "$(cat remath/revision)" != 40200 ]; then echo 'A different OTA version is installed. Use tablet Updates.' >&2; exit 1; fi`, nil)
+		_, err := run(device+`if [ -f remath/revision ] && [ "$(cat remath/revision)" != 40201 ]; then echo 'A different OTA version is installed. Use tablet Updates.' >&2; exit 1; fi`, nil)
 		if err != nil {
 			return "", err
 		}
@@ -54,7 +54,7 @@ func dispatch() (string, error) {
 	// The activity confirms each change before launching this process.
 	msg, e := perform(action, run, func(string) bool { return true })
 	if action == "Install" && e == nil {
-		msg = "Installed 4.2.0. Tap Restart UI if XOVI is active, otherwise Start XOVI."
+		msg = "Installed 4.2.1. Tap Restart UI if XOVI is active, otherwise Start XOVI."
 	}
 	msg = strings.ReplaceAll(msg, "Click Install dependencies", "Use Windows Setup to repair dependencies")
 	return strings.TrimSpace(msg), e

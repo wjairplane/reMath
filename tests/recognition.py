@@ -60,6 +60,12 @@ for expr,slant,pitch in [("12*34",0,60),("(5+3)*2",0,60),("8÷2",0,60),
     for cmd in [["build/host"]]+([[os.environ["QEMU_ARM"],"build/pen"]] if os.getenv("QEMU_ARM") else []):
         text=sp.check_output(cmd+["--replay"]+args,input=data,text=True).strip()
         assert text==expr.replace("÷","/"),(expr,text)
+# A two-item selection previously truncated 2+3 to the final two contacts, "13".
+events, args = sample("2+3")
+data = "".join("%d %d %d\n" % e for e in events)
+for count in (0, 1, 2, 3, 4, 5):
+    for cmd in [["build/host"]]+([[os.environ["QEMU_ARM"],"build/pen"]] if os.getenv("QEMU_ARM") else []):
+        assert sp.check_output(cmd+["--replay", *args[:-1], str(count)], input=data,text=True).strip()=="2+3"
 for invalid in ("", "-", ".","-1-","1.2.3","1.00001","123456789","2+3"):
     assert sp.run(["build/host","--simulate","211","272",invalid]).returncode==2
 for answer in ["5","-12","100.25","12345678","0.0001"]:
@@ -87,7 +93,8 @@ with tempfile.TemporaryDirectory() as d:
     reader.stdin.write(b"".join(struct.pack("@llHHi",0,0,*e) for e in events))
     reader.stdin.flush()
     sleep(.1)
-    assert sp.check_output([client,"--recognize"]+args,text=True).strip()=="2+3"
+    result=sp.run([client,"--recognize",*args[:-1],"2"],capture_output=True,text=True,check=True)
+    assert result.stdout.strip()=="2+3" and result.stderr.strip()=="2,4,3"
     reader.stdin.close()
     assert not (Path(d)/"ink.sock").exists()
     reader=sp.Popen([binary],stdin=sp.PIPE)

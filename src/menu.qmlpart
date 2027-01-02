@@ -82,6 +82,8 @@ property Component reMathFactory: Component {
                     pending = Qt.createQmlObject(__REMATH_WRITER__, view, "reMathWriter.qml")
                 }
                 pending.ownerMode = mode
+                if (armed && reply.stderr && /^[0-9]+,[0-9]+,[0-9]+$/.test(reply.stderr.trim()))
+                    pending.strokeStats = reply.stderr.trim().split(",")
                 pending.begin(view, bounds, armed, reading)
             } catch (error) {
                 console.warn("reMath writer creation failed", error)
