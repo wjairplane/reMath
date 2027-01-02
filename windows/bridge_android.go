@@ -25,7 +25,7 @@ var menu string
 var worker string
 
 func bundled() (release.Package, error) {
-	return release.Package{Revision: 40300, Pen: pen, Control: control, Menu: menu, Worker: worker}, nil
+	return release.Package{Revision: 40400, Pen: pen, Control: control, Menu: menu, Worker: worker}, nil
 }
 
 // One operation per process. Read secrets only from the app's private pipe.
@@ -67,7 +67,7 @@ func dispatch() (string, error) {
 	// The activity confirms each change before launching this process.
 	msg, e := performWith(action, run, func(string) bool { return true }, bundled)
 	if action == "Install" && e == nil {
-		msg = "Installed 4.3.0. Tap Restart UI if XOVI is active, otherwise Start XOVI."
+		msg = "Installed 4.4.0. Tap Restart UI if XOVI is active, otherwise Start XOVI."
 	}
 	msg = strings.ReplaceAll(msg, "Click Install dependencies", "Use Windows Setup to repair dependencies")
 	return strings.TrimSpace(msg), e

@@ -8,7 +8,9 @@
 
 **Experimental · reMarkable 2 only · Firmware 3.29.x · Portrait at normal zoom**
 
-**[Download Windows Online Setup (x64 ZIP)](https://github.com/wjairplane/reMath/releases/download/windows-setup-v1/reMath-Online-Setup-x64.zip)** · [Release notes](https://github.com/wjairplane/reMath/releases/tag/windows-setup-v1) · [SHA-256 checksum](https://github.com/wjairplane/reMath/releases/download/windows-setup-v1/reMath-Online-Setup-x64.sha256)
+**[Download Windows Online Setup (x64 ZIP)](https://github.com/wjairplane/reMath/releases/download/v4.4.0/reMath-Online-Setup-x64.zip)** · [Release notes](https://github.com/wjairplane/reMath/releases/tag/v4.4.0) · [SHA-256 checksum](https://github.com/wjairplane/reMath/releases/download/v4.4.0/reMath-Online-Setup-x64.sha256)
+
+**4.4.0 prerelease** adds **Settings → reMath** and fixes the stray outline on recording prompts. To enable Settings, run the Windows installer above once and choose **Install latest**, even if an older updater already shows 4.4.0. This resets the rollback backup. Sync first, then restart the notebook UI after installation. [Setup guide](windows/README.md)
 
 Online Setup downloads the latest experimental reMath build from the tablet update feed. Keep the installer for future compatible updates. Your PC needs internet access, but your tablet can stay offline.
 

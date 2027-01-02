@@ -1,11 +1,11 @@
 # reMath Setup for Windows x64
-## Settings preview (source build)
+## Settings in reMath 4.4.0
 
 This build adds **Settings → reMath** on the reMarkable 2. The published Online Setup v1 lacks this patch. Use **Install latest** once with this build, even if the version already matches. This replaces the updater and clears the previous rollback backup. Close notebooks and finish syncing first. Restart the UI after installation.
 
 Choose **Calibrate handwriting**, **Math Mode** or **Record one expression**, tap **Done** and open a portrait scratch notebook within two minutes. Confirm in the notebook to start recording. You still lasso the written expression to calculate it. Updates, rollback, app restart and erasing learned samples are available directly in Settings. The original lasso controls remain available.
 
-The Settings patch was checked against 3.29.1.0 firmware resources and simulated in Qt. Hardware testing is pending. If the sidebar fails, use **Stock UI** in Setup and uninstall the preview.
+The Settings patch was checked against 3.29.1.0 firmware resources and simulated in Qt. Hardware testing is pending. If the sidebar fails, use **Stock UI** in Setup and uninstall reMath.
 
 
 **Online Setup** downloads the current experimental version from the same GitHub feed as the tablet updater. Click **Check latest** without connecting your tablet to see the available version. **Install latest** downloads a fresh copy, verifies its SHA-256 digest and ARM format, and shows the version for confirmation. The PC needs internet access. The tablet can stay offline. The feed can be newer than the last GitHub Release.
