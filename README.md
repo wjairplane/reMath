@@ -8,9 +8,9 @@
 
 **Experimental · reMarkable 2 only · Firmware 3.29.x · Portrait at normal zoom**
 
-**[Download Windows Setup 4.2.3 (x64 ZIP, 6.4 MB)](https://github.com/wjairplane/reMath/releases/download/v4.2.3/reMath-4.2.3-Windows-x64.zip)** · [Release notes](https://github.com/wjairplane/reMath/releases/tag/v4.2.3) · [SHA-256 checksum](https://github.com/wjairplane/reMath/releases/download/v4.2.3/SHA256SUMS.txt)
+**[Download Windows Online Setup (x64 ZIP)](https://github.com/wjairplane/reMath/releases/download/windows-setup-v1/reMath-Online-Setup-x64.zip)** · [Release notes](https://github.com/wjairplane/reMath/releases/tag/windows-setup-v1) · [SHA-256 checksum](https://github.com/wjairplane/reMath/releases/download/windows-setup-v1/reMath-Online-Setup-x64.sha256)
 
-**Tablet update 4.3.0** adds experimental [handwritten powers](docs/usage.md#handwritten-powers). The published Windows ZIP above installs 4.2.3. Use the tablet updater for 4.3.0.
+Online Setup downloads the latest experimental reMath build from the tablet update feed. Keep the installer for future compatible updates. Your PC needs internet access, but your tablet can stay offline.
 
 This unofficial [XOVI](https://github.com/asivery/xovi) mod runs inside the notebook app, xochitl. It recognizes newly recorded strokes only. It cannot calculate from old notebook ink or printed PDF text.
 
@@ -22,13 +22,13 @@ This unofficial [XOVI](https://github.com/asivery/xovi) mod runs inside the note
 
 ## Get started
 
-The [online Windows installer built from source](windows/README.md#building-from-source) has **Check latest** and **Install latest**. It fetches the current experimental tablet package at install time. The versioned 4.2.3 download above still uses its original **Install** button.
+Choose **Check latest** to see the available version before connecting your tablet. **Install latest** verifies the download and asks you to confirm the version.
 
 On Windows, extract the ZIP and run **reMath-Setup.exe**. This portable prerelease is unsigned. Verify the checksum and read the [setup guide](windows/README.md) before connecting.
 
 | Starting point | Instructions |
 | --- | --- |
-| Stock reMarkable 2 | In Windows Setup, choose **Check device → Install dependencies → Install → Start XOVI** over USB or Wi-Fi. |
+| Stock reMarkable 2 | In Windows Setup, choose **Check device → Install dependencies → Install latest → Start XOVI** over USB or Wi-Fi. |
 | XOVI and command executor already configured | [Build the Android companion](android/README.md) for Wi-Fi setup or use the [manual SSH instructions](docs/development.md#manual-installation-over-ssh). |
 | reMath 4.1.1 or later with the updater | Stop recording and lasso a mark. Choose **Math → Calculate → Updates → Check updates**. [Update and rollback guide](docs/usage.md#tablet-updates) |
 
