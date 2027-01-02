@@ -84,7 +84,7 @@ public class Setup extends Activity {
         button("Check device", "Check device", null);
         status = text("Ready to connect. Credentials stay in memory.", 16, 14);
         status.setTextIsSelectable(true);
-        text("Install  •  4.4.0", 20, 22).setTypeface(Typeface.DEFAULT_BOLD);
+        text("Install  •  4.4.0 + Watch Mode", 20, 22).setTypeface(Typeface.DEFAULT_BOLD);
         text("Close notebooks and finish syncing first. Keep Setup open until it finishes.", 15, 6);
         button("Install reMath + tablet updater", "Install",
             "Install or replace reMath 4.4.0 on this tablet? This resets its update backup and can enable the XOVI command executor. Only proceed if you trust all installed mods.");

@@ -8,6 +8,14 @@ If `2³` appears as `23`, select the 3 in Edit and tap **x^y** to insert the pow
 
 The calculator accepts integer exponents from −32 through 32, subject to the existing output and rounding limits. Powers associate to the right and bind before unary minus. For example, `-2^2` gives −4 and `(-2)^2` gives 4. Zero raised to zero or a negative exponent is rejected. Handwriting support covers raised digits and a leading raised minus, with no nested handwriting layout.
 
+## Quick Settings shortcut (preview)
+
+Install the Watch Mode preview with the updated installer once and restart the UI. The public 4.4.0 updater alone cannot add this shortcut. Reinstallation resets the previous update backup.
+
+Open a portrait scratch notebook at normal zoom. Lift the pen, swipe down from the upper-right corner and tap **Start Watch Mode** with a finger. This starts Math Mode immediately. Check for **Math recording · Stop** before writing. Use that button or **Stop Watch Mode** in Quick Settings to end the session. No recording starts from the file browser.
+
+All pen input in the session can be captured, including unrelated writing. Each round lasts up to 60 seconds, with a five-minute session limit. You still lasso the expression and choose **Math → Calculate** to review it. If the shortcut is unavailable, use the existing Settings or lasso controls.
+
 ## Repeated calculations
 
 After installing and restarting the UI, use a disposable portrait page at normal zoom. Skip Windows Record math. Lasso a starter mark and use a finger to tap **Math → Calculate → Math mode… → Start up to 5 min** with the pen away. Only new writing is captured. Wait for **Math recording**.

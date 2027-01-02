@@ -34,10 +34,14 @@ def prepare(table, root="?#root"):
         settings = [k for k,v in entries(memoryview(table)) if v == b"/qml/device/view/settings/Settings.qml"]
         label = re.search(r"reMath [0-9]+[.][0-9]+[.][0-9]+", worker)
         arrival = panel = ""
+        parts = Path(__file__).resolve().parents[1]/"windows/patch"
         if len(settings) == 1 and label:
-            parts = Path(__file__).resolve().parents[1]/"windows/patch"
             arrival = (parts/"next.qmlpart").read_text()
             panel = (parts/"settings.qmlpart").read_text().replace("__SETTINGS_KEY__", str(settings[0])).replace("__REMATH_VERSION__", label.group())
+        quick = [k for k,v in entries(memoryview(table)) if v == b"/qt/qml/xofm/modules/settings/qml/QuickSettingsWindow.qml"]
+        if len(quick) == 1 and label:
+            arrival += (parts/"watch.qmlpart").read_text()
+            panel += (parts/"quick.qmlpart").read_text().replace("__QUICK_KEY__",str(quick[0]))
         extra = f"""AFFECT [[{docs[0]}]]
     TRAVERSE ?#root
         LOCATE AFTER ALL

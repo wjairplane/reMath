@@ -1,0 +1,9 @@
+// A nonvisual, document-owned handle. Quick Settings can be a sibling of
+// DocumentView, so expose only this handle at the window's content root.
+property var reMathWatchDocument: this
+property Item reMathWatchHandle: Item {
+    objectName: "reMathWatchHandle"
+    property Item document: reMathWatchDocument
+    parent: document && document.Window.window ? document.Window.window.contentItem : null
+    visible: false
+}

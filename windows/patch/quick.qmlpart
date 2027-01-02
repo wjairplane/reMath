@@ -1,0 +1,106 @@
+AFFECT [[__QUICK_KEY__]]
+    TRAVERSE ?#_layout
+        LOCATE AFTER RowLayout#_columnRow
+        INSERT {
+            Rectangle {
+                id: watchToggle
+                objectName: "reMathWatchToggle"
+                Layout.fillWidth: true
+                Layout.preferredHeight: 96
+                Layout.topMargin: 24
+                Layout.leftMargin: 32
+                Layout.rightMargin: 32
+                radius: 12
+                border.width: 2
+                property Item document: null
+                property Item session: null
+                property string notice: ""
+                readonly property bool watching: !!session && !session.done
+                color: watching ? "black" : "white"
+                function currentDocument() {
+                    if (!watchToggle.Window.window) return null
+                    var childrenList = watchToggle.Window.window.contentItem.children
+                    var found = null
+                    for (var i = 0; i < childrenList.length; ++i) {
+                        var entry = childrenList[i]
+                        if (entry.objectName !== "reMathWatchHandle" || !entry.document || !entry.document.visible) continue
+                        if (found) return null
+                        found = entry.document
+                    }
+                    return found
+                }
+                function refresh() {
+                    notice = ""
+                    session = null
+                    document = currentDocument()
+                    if (!document) { notice = "Open a notebook"; return }
+                    for (var i = 0; i < document.children.length; ++i) {
+                        var item = document.children[i]
+                        if (item.objectName === "remathSession" && !item.done) session = item
+                        if (item.objectName === "remathWriter" && !item.done) notice = "Finish current task"
+                    }
+                    if (!document.portrait || document.width !== 1404 || document.height !== 1872)
+                        notice = "Use portrait view"
+                }
+                onVisibleChanged: { if (visible) refresh() }
+                Component.onCompleted: { refresh() }
+                Window.onWindowChanged: { if (visible) refresh() }
+                function toggle() {
+                    var target = document
+                    var previous = session
+                    refresh()
+                    if (!visible || !document || document !== target) return
+                    if (watching) {
+                        if (session !== previous) return
+                        session.stopMode()
+                        refresh()
+                        return
+                    }
+                    if (previous || notice || !document.sceneController || !document.penHandler) return
+                    var job = null
+                    try {
+                        job = document.reMathCreateWriter(document)
+                        job.view = document
+                        job.controller = document.sceneController
+                        job.pen = document.penHandler
+                        job.contextKey = job.context()
+                        if (!job.valid()) { job.finish("view changed"); notice = "Check page view"; return }
+                        job.modePrompt = true
+                        job.startMode()
+                        if (job.done || !job.modeId) { notice = "Lift pen and retry"; return }
+                        session = job
+                    } catch (error) {
+                        if (job && !job.done) job.finish("start failed")
+                        notice = "Could not start"
+                        return
+                    }
+                    root.windowNavigator.close("settings/window/quicksettings")
+                }
+                Text {
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: detail.visible ? -14 : 0
+                    width: parent.width - 16
+                    horizontalAlignment: Text.AlignHCenter
+                    font.pixelSize: 25
+                    minimumPixelSize: 16
+                    fontSizeMode: Text.Fit
+                    color: watchToggle.watching ? "white" : "black"
+                    text: watchToggle.watching ? "Stop Watch Mode" : watchToggle.notice || "Start Watch Mode"
+                }
+                Text {
+                    id: detail
+                    visible: !watchToggle.watching && !watchToggle.notice
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: 18
+                    width: parent.width - 12
+                    horizontalAlignment: Text.AlignHCenter
+                    font.pixelSize: 18
+                    minimumPixelSize: 13
+                    fontSizeMode: Text.Fit
+                    text: "Records all pen input · Up to 5 min"
+                }
+                MouseArea { anchors.fill: parent; onClicked: { watchToggle.toggle() } }
+            }
+        }
+    END TRAVERSE
+END AFFECT

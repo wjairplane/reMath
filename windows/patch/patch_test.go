@@ -23,7 +23,7 @@ func TestSettingsResource(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, token := range []string{"AFFECT [[51]]", "reMathSidebar", "reMathNextDocument", "reMathSettings"} {
+		for _, token := range []string{"AFFECT [[51]]", "reMathSidebar", "reMathNextDocument", "reMathSettings", "AFFECT [[52]]", "reMathWatchHandle", "reMathWatchToggle"} {
 			if strings.Contains(result, token) != (count == 1) {
 				t.Fatalf("%d resource(s), unexpected presence of %s", count, token)
 			}
@@ -32,5 +32,6 @@ func TestSettingsResource(t *testing.T) {
 			t.Fatal("unresolved template")
 		}
 		add(51, "/qml/device/view/settings/Settings.qml")
+		add(52, "/qt/qml/xofm/modules/settings/qml/QuickSettingsWindow.qml")
 	}
 }
