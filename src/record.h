@@ -35,7 +35,7 @@ static void record_event(Reader *r, struct input_event e) {
                   1871 - (r->x * 1871 + 10483) / 20966);
 }
 
-static int request_ink(Request q) {
+static int request_ink(Request q, int review) {
     int s = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
     if (s < 0 || connect(s, (const struct sockaddr *)&endpoint, sizeof endpoint))
         return 6;
@@ -49,6 +49,16 @@ static int request_ink(Request q) {
     if (q.w) {
         fprintf(stderr, "%d,%d,%d\n", q.count, answer.enclosed, answer.groups);
         puts(answer.text);
+        if (review && answer.groups > 0 && answer.groups <= 24) {
+            for (int i = 0; i < answer.groups; i++) {
+                if (memchr(answer.samples[i], 1, sizeof(Mask)))
+                    for (size_t j = 0; j < sizeof(Mask); j++)
+                        putchar('0' + answer.samples[i][j]);
+                else
+                    putchar('-');
+                putchar('\n');
+            }
+        }
     }
     return 0;
 }
@@ -145,7 +155,7 @@ static int start_reader(int dev) {
 
 static int ink_command(int argc, char **argv) {
     if (argc == 2 && !strcmp(argv[1], "--stop"))
-        return request_ink((Request){0});
+        return request_ink((Request){0}, 0);
     if (argc == 2 && !strcmp(argv[1], "--record")) {
         fd = open("/dev/input/event1", O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
         if (fd < 0 || !ready())
@@ -159,8 +169,8 @@ static int ink_command(int argc, char **argv) {
                  coordinate(argv[6], 0, MAX_LINES)};
     if (q.x < 0 || q.y < 0 || q.w < 1 || q.h < 1 || q.count < 0)
         return 2;
-    if (!strcmp(argv[1], "--recognize"))
-        return request_ink(q);
+    if (!strcmp(argv[1], "--recognize") || !strcmp(argv[1], "--review"))
+        return request_ink(q, !strcmp(argv[1], "--review"));
     if (strcmp(argv[1], "--replay"))
         return 2;
     static Reader r;

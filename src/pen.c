@@ -135,6 +135,8 @@ static void draw_answer(const char *s) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 4 && !strcmp(argv[1], "--learn"))
+        return learn_digit(argv[2], argv[3]);
     if (argc == 7 || (argc == 2 && (!strcmp(argv[1], "--record") || !strcmp(argv[1], "--stop"))))
         return ink_command(argc, argv);
     if (argc == 5) {

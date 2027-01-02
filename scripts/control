@@ -16,7 +16,7 @@ if [ "${1:-}" = uninstall ]; then
     fi
     "$home/pen" --stop >/dev/null 2>&1 || true
     rm -f "$home/session" "$home/ink.sock" "$patch" "$home/armed" "$home/pen" "$home/control" "$home/.installed"
-    rm -f "$home/update" "$home/next.json" "$home/backup.json" "$home/revision" "$home/pending" "$home/update.tmp" "$qrr/remath.qmd.tmp"
+    rm -f "$home/digits.v1" "$home/digits.v1.new" "$home/update" "$home/next.json" "$home/backup.json" "$home/revision" "$home/pending" "$home/update.tmp" "$qrr/remath.qmd.tmp"
     rmdir "$home"
     exit
 fi
@@ -51,6 +51,15 @@ case "${1:-}" in
         cp remath.qmd "$patch"
         trap - EXIT
         ;;
+    learn|forget)
+        [ "$(cat "$home/.installed")" = "$version" ] || fail "Firmware changed"
+        if [ "$1" = forget ]; then
+            rm -f "$home/digits.v1" "$home/digits.v1.new"
+            echo cleared
+            exit 0
+        fi
+        [ "$#" = 3 ] || fail "Need digit and sample"
+        exec "$home/pen" --learn "$2" "$3" ;;
     arm|mode|resume|end|check|recognize|answer|stop)
         if [ "$1" != stop ] && [ "$1" != end ]; then
             [ ! -e "$home/pending" ] || fail "Restore interrupted update"
@@ -94,7 +103,7 @@ case "${1:-}" in
                    echo ready ;;
             recognize) [ "$#" = 6 ] || fail "Need bounds and item count"
                        shift
-                       exec "$home/pen" --recognize "$@" ;;
+                       exec "$home/pen" --review "$@" ;;
             answer) [ "$#" = 4 ] || fail "Need X Y and result"
                     [ ! -S "$home/ink.sock" ] || fail "Finish recording before writing"
                     exec "$home/pen" --answer "$2" "$3" "$4" ;;

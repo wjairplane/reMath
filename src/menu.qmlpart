@@ -72,7 +72,8 @@ property Component reMathFactory: Component {
                 var args = ["recognize",String(Math.round(bounds.x)),String(Math.round(bounds.y)),
                             String(Math.round(bounds.width)),String(Math.round(bounds.height)),String(count || 0)]
                 var reply = JSON.parse(guard.executeCommand("/home/root/remath/control", args))
-                reading = reply.stdout.trim()
+                var lines = reply.stdout.split("\n")
+                reading = lines.shift().trim()
             }
             try {
                 if (typeof view.reMathCreateWriter === "function")
@@ -82,6 +83,7 @@ property Component reMathFactory: Component {
                     pending = Qt.createQmlObject(__REMATH_WRITER__, view, "reMathWriter.qml")
                 }
                 pending.ownerMode = mode
+                if (armed && reading && lines.length >= reading.length) pending.samples = lines.slice(0,reading.length)
                 if (armed && reply.stderr && /^[0-9]+,[0-9]+,[0-9]+$/.test(reply.stderr.trim()))
                     pending.strokeStats = reply.stderr.trim().split(",")
                 pending.begin(view, bounds, armed, reading)

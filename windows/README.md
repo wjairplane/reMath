@@ -29,6 +29,12 @@ On Linux or WSL with Go 1.25.7, Python 3 and Zig 0.13.0, run ./build.sh from the
 
 To test stock provisioning with the official archive, set XOVI_TEST_ARCHIVE to its local path before running the Windows build script. The test substitutes a simulated tablet UI and firmware table.
 
+## 4.2.2 personal digit samples
+
+Update through the tablet as usual. Write a fresh expression such as 2+3 in Math mode, lasso it and choose Calculate. Open Edit. Tap a misread digit and correct it on the keypad. If the result originally contained question marks, correct them first. Tap the digit you want to teach if needed, then choose **Save 3 as a local sample** for a 3. Wait for **Saved 3**. Try another expression on a blank area. Save a few natural variations of the digits that get confused.
+
+Only save examples when the group boundaries are correct, with one symbol per cell. Some shapes, including straight strokes, use geometric rules and cannot be saved. Adding or deleting characters disables teaching for that reading. Use **Erase samples… → Confirm erase all** in Edit to remove all examples before rolling back to an older version. The current uninstaller also removes them. Saving is optional and local. Review answers before writing.
+
 ## 4.2.0 recognition and corrections
 
 Already on 4.1.1? Stop recording and use **Math → Calculate → Updates → Check updates**. Choose **Install**, save and sync, then confirm **Restart UI**. Test on a disposable page first.

@@ -185,20 +185,48 @@ Item {
         var text = String(rounded)
         return text.length <= 8 ? text : ""
     }
+    property var samples: []
+    property int corrected: -1
+    property string learnMessage: ""
+    property bool confirmForget: false
+    readonly property int sampleIndex: selectedChar >= 0 ? selectedChar : corrected
+    readonly property string digit: expression.charAt(sampleIndex)
+    readonly property bool learnable: sampleIndex >= 0 && /^[0-9]$/.test(digit) &&
+                                     samples.length === expression.length &&
+                                     /^[01]{441}$/.test(samples[sampleIndex] || "")
+    function profileAction(forget) {
+        if (!editing || !waiting || done || !valid() || (!forget && !learnable)) return
+        if (forget && !confirmForget) { confirmForget = true; return }
+        confirmForget = false
+        learnMessage = "Failed"
+        var args = forget ? ["forget"] : ["learn",digit,samples[sampleIndex]]
+        var reply = JSON.parse(commands.executeCommand("/home/root/remath/control", args))
+        if (reply.stdout.trim() === (forget ? "cleared" : "saved"))
+            learnMessage = forget ? "Cleared" : "Saved " + digit
+    }
+    function clearPrompt() {
+        learnMessage = ""
+        confirmForget = false
+        corrected = -1
+    }
     property int selectedChar: -1
     function selectChar(position) {
         if (!editing || position < 0 || position >= expression.length) return
+        clearPrompt()
         selectedChar = position === selectedChar ? -1 : position
     }
     function keyPress(k) {
         if (!editing || !waiting) return
+        clearPrompt()
         if (k === "Done") {
             selectedChar = expression.indexOf("?")
             if (selectedChar < 0 && answer) editing = false
             return
         }
+        if (k === "Clear" || k === "⌫" || selectedChar < 0) samples = []
         if (k === "Clear") expression = ""
         else if (selectedChar >= 0 && selectedChar < expression.length) {
+            corrected = selectedChar
             expression = expression.slice(0,selectedChar) + (k === "⌫" ? "" : k) +
                          expression.slice(selectedChar+1)
         } else if (k === "⌫") expression = expression.slice(0,-1)
@@ -322,9 +350,9 @@ Item {
         width: 820
         property int stripHeight: job.expression.length > 12 ? 136 : 68
         id: panel
-        height: job.editing ? 490 + stripHeight : (!job.authorized && !job.failure && !job.recording ? 244 : 162)
+        height: job.editing ? 564 + stripHeight : (!job.authorized && !job.failure && !job.recording ? 244 : 162)
         x: (parent.width-width)/2
-        y: job.answerY >= 0 && job.answerY < 750 ? 1872-height-105 : 96
+        y: job.answerY >= 0 && job.answerY < 825 ? 1872-height-105 : 96
         visible: job.waiting
         color: "white"
         border.width: 2
@@ -416,7 +444,7 @@ Item {
             width: parent.width
             height: 80
             border.width: 1
-            Text { anchors.centerIn: parent; text: "reMath 4.2.1 · Updates"; font.pixelSize: 24 }
+            Text { anchors.centerIn: parent; text: "reMath 4.2.2 · Updates"; font.pixelSize: 24 }
             MouseArea { anchors.fill: parent; onClicked: { job.updateState = "menu"; expiry.restart() } }
         }
         Rectangle {
@@ -439,7 +467,7 @@ Item {
                       job.updateState === "confirmRestart" ? "Restart notebook app now? Save and sync first." :
                       job.updateState === "confirmRestore" ? "Restore the previous reMath files?" :
                       job.updateState === "error" ? "Failed · Check Wi-Fi, clock or backup availability" :
-                      "reMath 4.2.1 · Wi-Fi required to check GitHub"
+                      "reMath 4.2.2 · Wi-Fi required to check GitHub"
             }
             Text { x: 760; y: 12; text: "×"; font.pixelSize: 40; visible: !job.updating }
             MouseArea {
@@ -506,6 +534,36 @@ Item {
                     }
                     MouseArea { anchors.fill: parent; onClicked: job.selectChar(index) }
                 }
+            }
+        }
+        Row {
+            visible: job.editing
+            y: 490 + panel.stripHeight
+            x: 10
+            Rectangle {
+                width: 478; height: 64
+                border.width: 1
+                Text {
+                    anchors.centerIn: parent
+                    font.pixelSize: 23
+                    text: job.learnMessage || (job.learnable ? "Save " + job.digit + " as a local sample" :
+                                               "Select a digit to teach reMath")
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: job.learnable && !job.learnMessage
+                    onClicked: job.profileAction(false)
+                }
+            }
+            Rectangle {
+                width: 322; height: 64
+                border.width: 1
+                Text {
+                    anchors.centerIn: parent
+                    font.pixelSize: 23
+                    text: job.confirmForget ? "Confirm erase all" : "Erase samples…"
+                }
+                MouseArea { anchors.fill: parent; onClicked: job.profileAction(true) }
             }
         }
         Grid {

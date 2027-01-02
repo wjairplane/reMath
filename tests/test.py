@@ -91,7 +91,7 @@ scene = (out/"applied/qml/DocumentView.qml").read_text().replace("import net.asi
 for name,content in {
     "SelectionContextualMenu": source,
     "CommandExecutor": """Item {
-        function executeCommand(cmd, args) { return JSON.stringify({stderr: args[0]==="recognize" && parent.parent.parent.writes === 2 ? "2,4,3" : "", stdout: ["mode","resume","arm"].indexOf(args[0])>=0 ? "recording" : args[0]==="recognize" ? "2+3" : (parent.parent.parent.armed ? "ready" : "")}) }
+        function executeCommand(cmd, args) { return JSON.stringify({stderr: args[0]==="recognize" && parent.parent.parent.writes === 2 ? "2,4,3" : "", stdout: args[0]==="learn" ? "saved" : args[0]==="forget" ? "cleared" : ["mode","resume","arm"].indexOf(args[0])>=0 ? "recording" : args[0]==="recognize" ? "2+3\\n"+"1".repeat(441)+"\\n-\\n"+"1".repeat(441) : (parent.parent.parent.armed ? "ready" : "")}) }
     }
 """,
     "AsyncCommandExecutor": """Item {
@@ -303,6 +303,13 @@ doc.setProperty("toolbarGesture",6)
 review=choose()
 assert review.property("waiting") and review.property("countMismatch")
 assert review.property("editing") and review.property("answer")=="5"
+QMetaObject.invokeMethod(review,"selectChar",Q_ARG("QVariant",2))
+assert review.property("learnable")
+QMetaObject.invokeMethod(review,"profileAction",Q_ARG("QVariant",False))
+assert review.property("learnMessage")=="Saved 3"
+for _ in range(2):
+    QMetaObject.invokeMethod(review,"profileAction",Q_ARG("QVariant",True))
+assert review.property("learnMessage")=="Cleared"
 QMetaObject.invokeMethod(review,"keyPress",Q_ARG("QVariant","Done"))
 assert not review.property("editing")
 QMetaObject.invokeMethod(mode,"stopMode")

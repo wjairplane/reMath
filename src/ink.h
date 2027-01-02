@@ -49,6 +49,10 @@ static const Glyph letters[] = {{'0', "4071929779491907011240"},
                                 {'7', "051070918389"},
                                 {'7', "0520909979"},
                                 {'4', "10054595 7079"},
+                                {'2', "03115081926309287999"},
+                                {'2', "032060829364180989"},
+                                {'3', "02307082925424759587794909"},
+                                {'3', "0130819273346596985909"},
                                 {0, NULL}};
 
 #define MAX_LINES 64
@@ -126,7 +130,63 @@ static int distance_to(const Mask a, const Mask b) {
     return n ? sum * 100 / n : 100000;
 }
 
-static char symbol(Line **s, int n, int l, int t, int r, int b, int height) {
+// Normalized shapes only. No position, stroke timing or notebook IDs.
+#ifndef DIGITS
+#define DIGITS "/home/root/remath/digits.v1"
+#endif
+#define EXAMPLES 4
+static Mask personal[10][EXAMPLES];
+static int load_digits(void) {
+    int file = open(DIGITS, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (file < 0)
+        return errno == ENOENT;
+    ssize_t n = read(file, personal, sizeof personal);
+    close(file);
+    if (n != sizeof personal) {
+        memset(personal, 0, sizeof personal);
+        return 0;
+    }
+    return 1;
+}
+
+static int learn_digit(const char *label, const char *bits) {
+    if (strlen(label) != 1 || label[0] < '0' || label[0] > '9' || strlen(bits) != sizeof(Mask) ||
+        !load_digits())
+        return 2;
+    Mask sample;
+    int used = 0;
+    for (size_t i = 0; i < sizeof sample; i++) {
+        if (bits[i] != '0' && bits[i] != '1')
+            return 2;
+        sample[i] = bits[i] - '0';
+        used += sample[i];
+    }
+    if (used < 16)
+        return 2;
+    // A correction supersedes the same example under an old label.
+    for (int d = 0; d < 10; d++)
+        for (int i = 0; i < EXAMPLES; i++)
+            if (!memcmp(personal[d][i], sample, sizeof sample))
+                memset(personal[d][i], 0, sizeof sample);
+    Mask *row = personal[label[0] - '0'];
+    int slot = 0;
+    while (slot < EXAMPLES - 1 && memchr(row[slot], 1, sizeof sample))
+        slot++;
+    memmove(row + 1, row, slot * sizeof sample);
+    memcpy(row[0], sample, sizeof sample);
+    int file = open(DIGITS ".new", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (file < 0)
+        return 6;
+    int ok = write(file, personal, sizeof personal) == sizeof personal && !fsync(file);
+    if (close(file) || !ok || rename(DIGITS ".new", DIGITS)) {
+        unlink(DIGITS ".new");
+        return 6;
+    }
+    puts("saved");
+    return 0;
+}
+
+static char symbol(Line **s, int n, int l, int t, int r, int b, int height, Mask sample) {
     int w = imax(1, r - l), h = imax(1, b - t);
     if (imax(w, h) < imax(8, height / 6))
         return '.';
@@ -226,6 +286,9 @@ static char symbol(Line **s, int n, int l, int t, int r, int b, int height) {
                 y = v;
             }
         }
+        if (!tilt) {
+            memcpy(sample, ink, sizeof(Mask));
+        }
         for (const Glyph *g = letters; g->label; g++) {
             int c = g->label;
             if ((c == '+' && n == 2) || c == '-' || c == '.' ||
@@ -235,6 +298,19 @@ static char symbol(Line **s, int n, int l, int t, int r, int b, int height) {
             template_mask(ref, g->path);
             int score = distance_to(ink, ref) + distance_to(ref, ink) + tilt * 6;
             scores[c] = imin(scores[c], score);
+        }
+    }
+    // A typical single-stroke 8 returns near its start. An open 3 or 2
+    // spans most of the height between endpoints even when written backwards.
+    if (n == 1) {
+        Point a = s[0]->p[0], z = s[0]->p[s[0]->n - 1];
+        if (abs(a.y - z.y) * 4 >= 3 * h) {
+            scores['8'] += 550;
+            if (imax(a.x, z.x) - l < w / 2 && scores['3'] < 1050)
+                scores['3'] = scores['3'] * 3 / 4;
+        } else if (abs(a.y - z.y) * 6 < h && abs(a.x - z.x) * 4 < w) {
+            scores['3'] += 280;
+            scores['2'] += 280;
         }
     }
     // A continuous five needs ink down the left side of its upper half.
@@ -248,6 +324,16 @@ static char symbol(Line **s, int n, int l, int t, int r, int b, int height) {
         if (!leftInk)
             scores['5'] += 100;
     }
+    for (int d = 0; d < 10; d++)
+        for (int e = 0; e < EXAMPLES; e++) {
+            const unsigned char *ref = personal[d][e];
+            if (!memchr(ref, 1, sizeof(Mask)))
+                continue;
+            int score = distance_to(sample, ref) + distance_to(ref, sample);
+            // Only close personal matches influence a decision.
+            if (score <= 450)
+                scores['0' + d] = imin(scores['0' + d], score * 3 / 4);
+        }
     int best = 0, second = 0;
     for (int i = 1; i < 128; i++) {
         if (scores[i] < scores[best]) {
@@ -267,9 +353,11 @@ static int by_x(const void *a, const void *b) {
 typedef struct {
     char text[25];
     int enclosed, groups;
+    Mask samples[24];
 } Reading;
 
 static void recognize(Ink *ink, int x, int y, int w, int h, Reading *reading) {
+    load_digits();
     char *result = reading->text;
     Line *picked[MAX_LINES];
     int n = 0, k = 0;
@@ -307,7 +395,8 @@ static void recognize(Ink *ink, int x, int y, int w, int h, Reading *reading) {
             b = imax(b, picked[j]->b);
             j++;
         }
-        result[k++] = symbol(picked + i, j - i, l, t, r, b, h);
+        result[k] = symbol(picked + i, j - i, l, t, r, b, h, reading->samples[k]);
+        k++;
         i = j;
     }
     reading->groups = k;

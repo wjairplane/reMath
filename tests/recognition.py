@@ -83,7 +83,7 @@ with tempfile.TemporaryDirectory() as d:
     src=Path(d)/"mock.c"
     binary=Path(d)/"mock"
     src.write_text('#define main pen_main\n#include "pen.c"\n#undef main\nint main(void){return start_reader(dup(0));}\n')
-    flags=["cc","-Isrc",f'-DINK_SOCKET="{d}/ink.sock"']
+    flags=["cc","-Isrc",f'-DDIGITS="{d}/digits"',f'-DINK_SOCKET="{d}/ink.sock"']
     sp.run(flags+[str(src),"-o",str(binary)],check=True)
     client=Path(d)/"client"
     sp.run(flags+["src/pen.c","-o",str(client)],check=True)
@@ -102,4 +102,33 @@ with tempfile.TemporaryDirectory() as d:
     sp.run([client,"--stop"],check=True)
     reader.stdin.close()
     assert not (Path(d)/"ink.sock").exists()
+    # A noisy, previously uncertain 3. Save a single normalized example,
+    # then vary the trace and direction and verify learning in a new process.
+    chars["3"]=[[(0,10),(8,-4),(29,3),(38,15),(34,26),(17,24),
+                 (31,26),(38,49),(33,51),(14,66),(5,52)]]
+    events,args=sample("2+3")
+    reader=sp.Popen([binary],stdin=sp.PIPE)
+    assert reader.wait(timeout=2)==0
+    reader.stdin.write(b"".join(struct.pack("@llHHi",0,0,*e) for e in events))
+    reader.stdin.flush()
+    sleep(.1)
+    output=sp.check_output([client,"--review",*args],text=True).splitlines()
+    reader.stdin.close()
+    assert output[0]=="2+?" and len(output[3])==441 and output[2]=="-",output[0]
+    profile=Path(d)/"digits"
+    assert not profile.exists()
+    assert sp.run([client,"--learn","3","-"]).returncode==2
+    chars["3"][0][3]=(37,15)
+    events,args=sample("2+3",True)
+    def replay():
+        return sp.check_output([client,"--replay",*args],
+            input="".join("%d %d %d\n"%e for e in events),text=True).strip()
+    before=replay()
+    assert before!="2+3",before
+    sp.run([client,"--learn","3",output[3]],check=True)
+    assert profile.stat().st_mode & 0o077 == 0
+    assert replay()=="2+3"
+    profile.unlink()
+    assert replay()==before
+    print("Personal sample improved",before,"to 2+3 on varied replay")
 print("Recognition, output geometry and one-shot reader passed")

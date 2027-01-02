@@ -51,6 +51,10 @@ with TemporaryDirectory() as tmp:
     run("mode","456")
     run("end","456")
     run("check",ok=False)
+    profile=base/"root/remath/digits.v1"
+    profile.touch()
+    assert run("forget")==b"cleared\n" and not profile.exists()
+    profile.touch()
     version.write_text('IMG_VERSION="3.29.1.3"')
     run("check",ok=False)
     run("uninstall")
