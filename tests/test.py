@@ -64,6 +64,7 @@ def record(k,s):
     return struct.pack(">QI",k,len(s))+s
 table = record(0,b"Hashtab file for QMLDIFF. Do not edit.") + record(17607111715072197239,b"3.29.1.2") + record(key,name)
 table += record(1234,b"/qml/DocumentView.qml")
+table += record(4321,b"/qml/device/view/settings/Settings.qml")
 for invalid in [b"", table[:-1], table+table, table.replace(b"3.29",b"3.28")]:
     try:
         prepare(invalid,"Rectangle")
@@ -350,3 +351,59 @@ windows[-1].close()
 for token in ("grabToImage","Canvas {","getImageData","drawImage"):
     assert token not in (out/"test.qmd").read_text()
 print("Hardware bounds, edge placement, unarmed mode and capture exclusion passed")
+# Use Qt Quick stand-ins for the device-only Ark sidebar and page enum.
+from PySide6.QtCore import Q_ARG
+settings = (out/"applied/qml/device/view/settings/Settings.qml").read_text()
+assert "reMathSidebar" in settings
+settings = settings.replace("import net.asivery.CommandExecutor 1.0","")
+settings = settings.replace("ArkControls.SidebarItem","TestSidebar").replace("ArkTokens.Sidebar.primary","0")
+settings = settings.replace("SettingsModel.SettingsPage.General","0")
+(out/"TestSidebar.qml").write_text("""import QtQuick
+Item {
+    property int type
+    property string text
+    property string iconSource
+    property bool highlighted
+    signal triggered()
+}
+""")
+sc = QQmlComponent(engine)
+sc.setData(settings.encode(),QUrl.fromLocalFile(str((out/"Settings.qml").resolve())))
+assert sc.isReady(), sc.errorString()
+for task in ("calibrate","mode","record"):
+    win = QQuickWindow()
+    windows.append(win)
+    win.resize(1404,1872)
+    page = sc.create()
+    page.setParentItem(win.contentItem())
+    win.show()
+    prefs = page.findChild(QObject,"reMathSettings")
+    sidebar = page.findChild(QObject,"reMathSidebar")
+    assert not prefs.property("visible")
+    QMetaObject.invokeMethod(sidebar,"triggered")
+    assert prefs.property("visible") and sidebar.property("highlighted")
+    def request(action):
+        QMetaObject.invokeMethod(prefs,"request",Q_ARG("QVariant",action))
+        QTest.qWait(30)
+    request("forget")
+    assert prefs.property("prompt") == "forget"
+    request("cancel")
+    request("check")
+    assert prefs.property("prompt") == "apply", prefs.property("message")
+    request("cancel")
+    request("mode")
+    request("cancel")
+    assert not win.contentItem().findChild(QObject,"reMathNextDocument")
+    request(task)
+    page.setParentItem(None)
+    page.deleteLater()
+    QTest.qWait(50)
+    document = component.create()
+    document.setParentItem(win.contentItem())
+    QTest.qWait(620)
+    job = document.findChild(QObject,"remathWriter")
+    assert job and job.property({"calibrate":"calibrating","mode":"modePrompt","record":"recordPrompt"}[task])
+    assert not job.property("recording") and not job.property("modeId") and not job.property("authorized")
+    assert not document.property("writes") and not document.property("clears")
+    win.close()
+print("Native Settings routing, confirmation and no-lasso notebook entry passed")

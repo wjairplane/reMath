@@ -1,6 +1,7 @@
 package patch
 
 import (
+	_ "embed"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -9,13 +10,19 @@ import (
 	"strings"
 )
 
+//go:embed settings.qmlpart
+var settingsPatch string
+
+//go:embed next.qmlpart
+var nextDocument string
+
 func Build(data []byte, version, menu, worker string) (string, error) {
 	bad := errors.New("Missing, stale or ambiguous menu table. Rebuild the XOVI hashtab on this firmware.")
 	if !regexp.MustCompile(`^3\.29(\.[0-9]+)+$`).MatchString(version) {
 		return "", errors.New("Only firmware 3.29.x is supported")
 	}
 	var key uint64
-	var docs []uint64
+	var docs, settings []uint64
 	versions, paths := 0, 0
 	for len(data) > 0 {
 		if len(data) < 12 {
@@ -35,6 +42,9 @@ func Build(data []byte, version, menu, worker string) (string, error) {
 				return "", bad
 			}
 		}
+		if v == "/qml/device/view/settings/Settings.qml" {
+			settings = append(settings, k)
+		}
 		if strings.HasPrefix(v, "/") && strings.HasSuffix(v, "/DocumentView.qml") {
 			docs = append(docs, k)
 		}
@@ -48,17 +58,24 @@ func Build(data []byte, version, menu, worker string) (string, error) {
 	}
 	extra := ""
 	if len(docs) == 1 {
+		arrival, panel := "", ""
+		label := regexp.MustCompile(`reMath [0-9]+[.][0-9]+[.][0-9]+`).FindString(worker)
+		if len(settings) == 1 && label != "" {
+			panel = strings.NewReplacer("__SETTINGS_KEY__", strconv.FormatUint(settings[0], 10), "__REMATH_VERSION__", label).Replace(settingsPatch)
+			arrival = nextDocument
+		}
 		extra = fmt.Sprintf(`AFFECT [[%d]]
     TRAVERSE ?#root
         LOCATE AFTER ALL
         INSERT {
+%s
             function reMathCreateWriter(document) {
                 return Qt.createQmlObject(%s, document, "reMathWriter.qml")
             }
         }
     END TRAVERSE
 END AFFECT
-`, docs[0], strconv.Quote(worker))
+`, docs[0], arrival, strconv.Quote(worker)) + panel
 	}
 	return fmt.Sprintf(`VERSION "%s"
 AFFECT [[%d]]

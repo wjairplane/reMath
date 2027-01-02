@@ -31,17 +31,25 @@ def prepare(table, root="?#root"):
     docs = [k for k,v in entries(memoryview(table)) if v.startswith(b"/") and v.endswith(b"/DocumentView.qml")]
     extra = ""
     if len(docs) == 1:
+        settings = [k for k,v in entries(memoryview(table)) if v == b"/qml/device/view/settings/Settings.qml"]
+        label = re.search(r"reMath [0-9]+[.][0-9]+[.][0-9]+", worker)
+        arrival = panel = ""
+        if len(settings) == 1 and label:
+            parts = Path(__file__).resolve().parents[1]/"windows/patch"
+            arrival = (parts/"next.qmlpart").read_text()
+            panel = (parts/"settings.qmlpart").read_text().replace("__SETTINGS_KEY__", str(settings[0])).replace("__REMATH_VERSION__", label.group())
         extra = f"""AFFECT [[{docs[0]}]]
     TRAVERSE ?#root
         LOCATE AFTER ALL
         INSERT {{
+{arrival}
             function reMathCreateWriter(document) {{
                 return Qt.createQmlObject({json.dumps(worker)}, document, "reMathWriter.qml")
             }}
         }}
     END TRAVERSE
 END AFFECT
-"""
+""" + panel
     return f"""VERSION "{versions[0]}"
 AFFECT [[{key}]]
     IMPORT net.asivery.CommandExecutor 1.0

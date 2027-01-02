@@ -1,0 +1,37 @@
+property var reMathDocument: this
+property Item reMathArrival: Item {
+    parent: reMathDocument
+    onVisibleChanged: { if (visible) arrivalDelay.restart() }
+    Timer {
+        id: arrivalDelay
+        interval: 500
+        running: parent.visible
+        onTriggered: {
+            var doc = reMathDocument
+            if (!doc.visible || !doc.portrait || !doc.penHandler || !doc.sceneController ||
+                !doc.Window.window || doc.width !== 1404 || doc.height !== 1872) return
+            var items = doc.Window.window.contentItem.children
+            for (var i = 0; i < items.length; i++) {
+                var ticket = items[i]
+                if (ticket.objectName !== "reMathNextDocument" || !ticket.task) continue
+                var task = ticket.task
+                ticket.task = ""
+                ticket.destroy()
+                var job = doc.reMathCreateWriter(doc)
+                job.view = doc
+                job.controller = doc.sceneController
+                job.pen = doc.penHandler
+                job.contextKey = job.context()
+                if (!job.valid()) { job.finish("invalid notebook"); return }
+                job.waiting = true
+                if (task === "calibrate") job.calibrate()
+                else {
+                    job.modePrompt = task === "mode"
+                    job.recordPrompt = task === "record"
+                    Qt.createQmlObject('import QtQuick 2.15; Item { id: guard; Timer { interval: 45000; running: true; onTriggered: if (guard.parent && guard.parent.waiting && !guard.parent.recording && !guard.parent.updating) guard.parent.finish("expired") } }', job, "reMathTimeout.qml")
+                }
+                return
+            }
+        }
+    }
+}

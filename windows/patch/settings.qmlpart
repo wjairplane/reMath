@@ -1,0 +1,154 @@
+AFFECT [[__SETTINGS_KEY__]]
+    IMPORT net.asivery.CommandExecutor 1.0
+    TRAVERSE ?#root > FocusScope#settingsSidebar > ColumnLayout#settingsColumn
+        LOCATE AFTER Repeater#settingsRepeater
+        INSERT {
+            ArkControls.SidebarItem {
+                objectName: "reMathSidebar"
+                type: ArkTokens.Sidebar.primary
+                text: root.showLabels ? "reMath" : ""
+                iconSource: "qrc:/ark/icons/plus"
+                highlighted: root._selectedPage === -430
+                Layout.fillWidth: true
+                onTriggered: {
+                    sidebarTimer.stop()
+                    root.sideBarItemClicked(-430)
+                }
+            }
+        }
+    END TRAVERSE
+    TRAVERSE ?#root
+        LOCATE AFTER ALL
+        INSERT {
+Item {
+    id: prefs
+    objectName: "reMathSettings"
+    anchors.fill: payloadLoader
+    visible: root._selectedPage === -430
+    property string prompt: ""
+    property string message: ""
+    property string available: ""
+    property string runningAction: ""
+    readonly property bool busy: runningAction !== ""
+    onVisibleChanged: { if (!visible && !busy) { prompt = ""; message = "" } }
+    function closePanel() {
+        if (root._selectedPage === -430) root.sideBarItemClicked(SettingsModel.SettingsPage.General)
+        prompt = ""
+        message = ""
+    }
+    function clearRequest() {
+        var host = prefs.Window.window.contentItem
+        for (var i = 0; i < host.children.length; i++) {
+            var old = host.children[i]
+            if (old.objectName === "reMathNextDocument" && old.task) {
+                old.task = ""
+                old.destroy()
+            }
+        }
+    }
+    function request(action) {
+        if (busy) return
+        if (action === "cancel") {
+            if (prompt === "queued") clearRequest()
+            prompt = ""
+            message = ""
+            return
+        }
+        if (action === "calibrate" || action === "mode" || action === "record") {
+            var host = prefs.Window.window.contentItem
+            clearRequest()
+            var ticket = Qt.createQmlObject('import QtQuick 2.15; Item { id: token; objectName: "reMathNextDocument"; property string task; Timer { interval: 120000; running: true; onTriggered: token.destroy() } }', host, "reMathRequest.qml")
+            ticket.task = action
+            message = "Tap Done, then open a portrait notebook within two minutes. Confirm there to start recording."
+            prompt = "queued"
+            return
+        }
+        if (action !== "check" && prompt !== action) {
+            prompt = action
+            message = action === "forget" ? "Erase all learned handwriting samples? This cannot be undone." :
+                      action === "restore" ? "Restore the previous reMath version?" :
+                      action === "restart" ? "Restart the notebook app now? Finish syncing first." :
+                      "Install reMath " + available + "?"
+            return
+        }
+        prompt = ""
+        runningAction = action
+        message = action === "check" ? "Checking GitHub…" : "Working…"
+        if (action === "check") available = ""
+        executor.arguments = action === "forget" ? ["forget"] : ["ota", action]
+        try { if (executor.startCommand(500)) return } catch (error) { console.warn(error) }
+        finished(1)
+    }
+    function finished(code) {
+        var action = runningAction
+        if (!action) return
+        runningAction = ""
+        if (action === "check" && code === 10 && available && visible) {
+            request("apply")
+            return
+        }
+        if (code === 12) {
+            prompt = "restart"
+            message = "Files replaced. Finish syncing before restarting the notebook app."
+        } else if (action === "check" && code === 11) message = "reMath is up to date."
+        else if (action === "forget" && code === 0) message = "Handwriting samples erased."
+        else if (action === "restart" && code === 0) message = "Restarting…"
+        else message = "Action failed. Stop recording and check Wi-Fi, the clock or backup availability."
+    }
+    AsyncCommandExecutor {
+        id: executor
+        command: "/home/root/remath/control"
+        onStdOutAvailable: function(output) {
+            if (/^[0-9]+[.][0-9]+[.][0-9]+$/.test(output.trim())) prefs.available = output.trim()
+        }
+        onExitCodeChanged: { prefs.finished(exitCode) }
+    }
+    Rectangle {
+        anchors.fill: parent
+        MouseArea { anchors.fill: parent }
+        Flickable {
+            anchors.fill: parent
+            anchors.margins: 42
+            clip: true
+            contentWidth: width
+            contentHeight: list.height
+            boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: list
+                width: parent.width
+                spacing: 20
+                Item {
+                    width: parent.width; height: 90
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: "__REMATH_VERSION__"; font.pixelSize: 38 }
+                    Text {
+                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        text: "Done"; font.pixelSize: 28; visible: !prefs.busy
+                        MouseArea { anchors.fill: parent; anchors.margins: -16; onClicked: { prefs.closePanel() } }
+                    }
+                }
+                Text {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 26
+                    text: prefs.message || "Choose a tool for the next notebook, manage handwriting or update reMath."
+                }
+                Repeater {
+                    model: prefs.busy ? [] : prefs.prompt === "queued" ? [["cancel","Cancel notebook request"]] : prefs.prompt ? [[prefs.prompt, {apply:"Install update",restart:"Restart now",restore:"Restore version",forget:"Erase samples"}[prefs.prompt]],["cancel","Cancel"]] :
+                        [["calibrate","Calibrate handwriting"],["mode","Math Mode"],["record","Record one expression"],
+                         ["forget","Erase learned handwriting…"],["check","Check for updates"],["restore","Roll back…"],["restart","Restart notebook app…"]]
+                    Rectangle {
+                        width: list.width; height: 100
+                        color: hit.pressed ? "black" : "white"
+                        Rectangle { width: parent.width; height: 1; color: "#999999" }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter; x: 12
+                            text: modelData[1]; font.pixelSize: 29; color: hit.pressed ? "white" : "black"
+                        }
+                        MouseArea { id: hit; anchors.fill: parent; onClicked: { prefs.request(modelData[0]) } }
+                    }
+                }
+            }
+        }
+    }
+}
+        }
+    END TRAVERSE
+END AFFECT
