@@ -598,7 +598,7 @@ Item {
             width: parent.width/2
             height: 80
             border.width: 1
-            Text { anchors.centerIn: parent; text: "reMath 4.6.0 · Updates"; font.pixelSize: 24 }
+            Text { anchors.centerIn: parent; text: "reMath 4.7.0 · Updates"; font.pixelSize: 24 }
             MouseArea { anchors.fill: parent; onClicked: { job.updateState = "menu"; expiry.restart() } }
         }
         Rectangle {
@@ -621,7 +621,7 @@ Item {
                       job.updateState === "confirmRestart" ? "Restart notebook app now? Save and sync first." :
                       job.updateState === "confirmRestore" ? "Restore the previous reMath files?" :
                       job.updateState === "error" ? "Failed · Check Wi-Fi, clock or backup availability" :
-                      "reMath 4.6.0 · Wi-Fi required to check GitHub"
+                      "reMath 4.7.0 · Wi-Fi required to check GitHub"
             }
             Text { x: 760; y: 12; text: "×"; font.pixelSize: 40; visible: !job.updating }
             MouseArea {

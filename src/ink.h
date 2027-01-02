@@ -268,7 +268,7 @@ static void save_row(Ink *ink, int row, char reply[25]) {
     strcpy(reply, "saved");
 }
 
-static char calibrated(const Mask ink) {
+static char calibrated(const Mask ink, int *costs) {
     int best = 301, runner = 301;
     char result = 0;
     for (int c = 0; c < CELLS; c++) {
@@ -278,6 +278,7 @@ static char calibrated(const Mask ink) {
             if (memchr(ref, 1, sizeof(Mask)))
                 score = imin(score, distance_to(ink, ref) + distance_to(ref, ink));
         }
+        costs[c] = score;
         if (score < best) {
             runner = best;
             best = score;
@@ -314,9 +315,31 @@ static char symbol(Line **s, int n, int l, int t, int r, int b, int height, Mask
     int w = imax(1, r - l), h = imax(1, b - t);
     if (imax(w, h) < imax(8, height / 6))
         return '.';
+    // Normalization can make a slender curved bracket look like a
+    // calibrated 1. Require a sustained bow between separated endpoints.
+    if (n == 1 && w >= 6 && w * 2 < h) {
+        Line *a = s[0];
+        Point first = a->p[0], last = a->p[a->n - 1];
+        if (abs(first.y - last.y) * 10 >= 9 * h) {
+            int left = 0, right = 0, middle = 0;
+            for (int j = 0; j < a->n; j++) {
+                Point p = a->p[j];
+                if ((p.y - t) * 4 < h || (p.y - t) * 4 > 3 * h)
+                    continue;
+                middle++;
+                left += (p.x - l) * 3 <= w;
+                right += (r - p.x) * 3 <= w;
+            }
+            if (middle >= 3 && left * 4 >= middle * 3 && (imin(first.x, last.x) - l) * 2 >= w)
+                return '(';
+            if (middle >= 3 && right * 4 >= middle * 3 && (r - imax(first.x, last.x)) * 2 >= w)
+                return ')';
+        }
+    }
     Mask square = {0};
     shape(square, s, n, l, t, r, b);
-    char match = calibrated(square);
+    int costs[CELLS];
+    char match = calibrated(square, costs);
     if (match) {
         if (match >= '0' && match <= '9') {
             for (int i = 0; i < n; i++) {
@@ -329,6 +352,12 @@ static char symbol(Line **s, int n, int l, int t, int r, int b, int height, Mask
                     py = v;
                 }
             }
+            // Explicitly saved corrections outrank a conflicting grid
+            // prediction only for the same normalized trajectory mask.
+            for (int d = 0; d < 10; d++)
+                for (int e = 0; e < EXAMPLES; e++)
+                    if (!memcmp(sample, personal[d][e], sizeof(Mask)))
+                        return '0' + d;
         }
         return match;
     }
@@ -479,6 +508,13 @@ static char symbol(Line **s, int n, int l, int t, int r, int b, int height, Mask
             if (score <= 450)
                 scores['0' + d] = imin(scores['0' + d], score * 3 / 4);
         }
+    // A near match to a grid cell can break a template tie. Never
+    // promote a weak template solely because the other cells are empty.
+    for (int d = 0; d < 10; d++) {
+        int *score = &scores['0' + d];
+        if (costs[d] < 301 && *score <= 1350)
+            *score = *score * (700 + costs[d]) / 1000;
+    }
     int best = 0, second = 0;
     for (int i = 1; i < 128; i++) {
         if (scores[i] < scores[best]) {
@@ -492,8 +528,32 @@ static char symbol(Line **s, int n, int l, int t, int r, int b, int height, Mask
     return best;
 }
 
+// Use the same local baseline for segmentation and interpretation.
+// A low superscript must be shorter and its centre well above midline.
+static int raised_box(int top, int bottom, int t, int b) {
+    int size = bottom - top, height = b - t;
+    return size >= 12 && height * 4 >= size && height * 10 <= 9 * size &&
+           t < top + size / 6 && (bottom - b) * 3 >= size &&
+           (top + bottom - t - b) * 20 >= size * 7;
+}
+
+// A minus level with the cap needs a following raised operand. A
+// horizontal stroke at normal operator height stays subtraction.
+static int power_sign(Line **lines, int count, int top, int bottom) {
+    Line *dash = lines[0];
+    int size = bottom - top, width = dash->r - dash->l;
+    if (count < 2 || size < 12 || width < 8 || width <= 3 * (dash->b - dash->t) ||
+        (dash->b - top) * 3 > size)
+        return 0;
+    Line *digit = lines[1];
+    return digit->l >= dash->r - width / 4 && digit->l - dash->r <= size &&
+           raised_box(top, bottom, digit->t, digit->b);
+}
+
 static int by_x(const void *a, const void *b) {
-    return (*(Line *const *)a)->l - (*(Line *const *)b)->l;
+    const Line *x = *(Line *const *)a, *y = *(Line *const *)b;
+    // A vertical stem and a power can share the same left edge.
+    return x->l != y->l ? x->l - y->l : y->b - x->b;
 }
 typedef struct {
     char text[25];
@@ -523,7 +583,7 @@ static void recognize(Ink *ink, int x, int y, int w, int h, Reading *reading) {
     }
     reading->enclosed = n;
     int baseTop = 0, baseBottom = 0, previousRight = 0;
-    int exponent = 0;
+    int exponent = 0, depth = 0;
     qsort(picked, n, sizeof *picked, by_x);
     for (int i = 0; i < n;) {
         if (k == 24) {
@@ -537,13 +597,13 @@ static void recognize(Ink *ink, int x, int y, int w, int h, Reading *reading) {
             // digits. Keep crossing bars and short secondary strokes together.
             Line *next = picked[j];
             // A raised digit can overlap the base slightly in x.
-            int span = b - t, nh = next->b - next->t, nw = next->r - next->l;
-            // Split only upper-right ink that extends beyond the base.
-            // A short horizontal sign may sit just inside the cap height.
-            if (span >= 16 && next->l > (l + r) / 2 && next->r > r &&
-                next->t < t && (b - next->b) * 2 >= span &&
-                ((nh * 4 >= span && nh * 10 <= 9 * span) ||
-                 (nw >= 8 && nw > 3 * nh && (next->b - t) * 8 <= span)))
+            if (next->l > (l + r) / 2 &&
+                (next->r > r || (next->l - l) * 3 >= 2 * (r - l)) &&
+                (raised_box(t, b, next->t, next->b) ||
+                 power_sign(picked + j, n - j, t, b)))
+                break;
+            // Keep the following digit out of a tightly written minus.
+            if (!exponent && j == i + 1 && power_sign(picked + i, n - i, baseTop, baseBottom))
                 break;
             if (r - l > 3 && next->r - next->l > 3 &&
                 (r - next->l) * 4 < imin(r - l, next->r - next->l))
@@ -553,14 +613,22 @@ static void recognize(Ink *ink, int x, int y, int w, int h, Reading *reading) {
             b = imax(b, picked[j]->b);
             j++;
         }
-        int raised = size > 0 && l - previousRight <= size && (b - t) * 4 >= size &&
-                     (b - t) * 10 <= 9 * size && (baseBottom - b) * 2 >= size &&
-                     t < baseTop + size / 6;
+        int raised = l - previousRight <= size && raised_box(baseTop, baseBottom, t, b);
         Mask sample = {0};
-        int highSign = !exponent && size > 0 && l - previousRight <= size &&
-                       (b - baseTop) * 8 <= size && r - l >= 8 && r - l > 3 * (b - t);
+        int highSign = !exponent && j == i + 1 && l - previousRight <= size &&
+                       power_sign(picked + i, n - i, baseTop, baseBottom);
         int scale = raised || highSign ? imin(h, size / 2) : h;
         char c = symbol(picked + i, j - i, l, t, r, b, scale, sample);
+        // A closing parenthesis needs an open group. Keep impossible
+        // readings editable instead of guessing a replacement digit.
+        if (c == '(')
+            depth++;
+        else if (c == ')') {
+            if (depth)
+                depth--;
+            else
+                c = '?';
+        }
         if (raised && c == '|')
             c = '1';
         int digit = c >= '0' && c <= '9';

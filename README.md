@@ -8,9 +8,11 @@
 
 **Experimental · reMarkable 2 only · Firmware 3.29.x · Portrait at normal zoom**
 
-**[Download Windows Online Setup (x64 ZIP)](https://github.com/wjairplane/reMath/releases/download/v4.5.0/reMath-Online-Setup-x64.zip)** · [Release notes](https://github.com/wjairplane/reMath/releases/tag/v4.5.0)
+**[Download Windows Online Setup (x64 ZIP)](https://github.com/wjairplane/reMath/releases/download/v4.5.0/reMath-Online-Setup-x64.zip)** · [Release notes](https://github.com/wjairplane/reMath/releases/tag/v4.7.0)
 
-**4.5.0 prerelease** adds **Quick Settings → Start Watch Mode**. Use the new Windows installer once to add the shortcut. Older tablet updaters can show 4.5.0 without adding it. Sync first. Reinstallation resets the rollback backup. [Watch Mode guide](docs/usage.md#quick-settings-shortcut)
+**4.7.0 prerelease** improves recognition of powers, parentheses and closely spaced digits. On the tablet, choose **Updates → Check updates → Install**, sync, then restart the UI.
+
+Version 4.5.0 added **Quick Settings → Start Watch Mode**. Use the new Windows installer once to add the shortcut. Older tablet updaters can show 4.5.0 without adding it. Sync first. Reinstallation resets the rollback backup. [Watch Mode guide](docs/usage.md#quick-settings-shortcut)
 
 Online Setup downloads the latest experimental reMath build from the tablet update feed. Keep the installer for future compatible updates. Your PC needs internet access, but your tablet can stay offline.
 

@@ -63,6 +63,41 @@ for expr,slant,pitch in [("12*34",0,60),("(5+3)*2",0,60),("8÷2",0,60),
     for cmd in [["build/host"]]+([[os.environ["QEMU_ARM"],"build/pen"]] if os.getenv("QEMU_ARM") else []):
         text=sp.check_output(cmd+["--replay"]+args,input=data,text=True).strip()
         assert text==expr.replace("÷","/"),(expr,text)
+# Synthetic replay of each tablet report, with varied spacing and cap height.
+def layout_cases(binary):
+    expressions = "2³ 5² 10² 3²+4² 2⁻² 7² 9³ 2¹⁰ (2+3)² 2³+5² 10⁻³ 2²*3³ 2+3 8-3 24÷6 123+456 37+53 6*8 2-2 22+22 1.5+2 (2+3)*4"
+    raised = dict(zip("⁰¹²³⁻","0123-"))
+    # Pitch, superscript top and scale, slant, parenthesis width.
+    layouts = [(52,426,.5,0,1), (38,446,.55,0,1), (47,441,.38,0,1),
+               (46,450,.60,0,1), (42,430,.48,.22,1), (35,428,.52,0,1),
+               (48,426,.46,0,.45)]
+    for pitch,top,scale,slant,arc in layouts:
+        for expression in expressions.split():
+            x,small,expected,lines = 300,False,"",[]
+            for c in expression:
+                if c in raised and not small:
+                    expected += "^"
+                    x -= 7
+                small = c in raised
+                label = raised.get(c,c)
+                expected += label.replace("÷","/")
+                factor = scale if small else 1
+                y = top if small else 450
+                width = arc if label in "()" else 1
+                for stroke in chars[label]:
+                    lines.append([(x+round((a*width+(60-b)*slant)*factor),
+                                   y+round(b*factor)) for a,b in stroke])
+                x += round(pitch*factor)
+            data = "".join("%d %d %d\n"%e for e in events_for(lines))
+            result = sp.check_output(binary+["--replay","300","420",str(x-280),"100",str(len(lines))],
+                                     input=data,text=True).strip()
+            assert result == expected,(pitch,expression,result)
+
+layout_cases(["build/host"])
+if os.getenv("QEMU_ARM"):
+    layout_cases([os.environ["QEMU_ARM"],"build/pen"])
+print("154 synthetic layout cases passed")
+
 # Tight spacing, low superscripts and short feet, including reverse pen direction.
 short_two=[[(0,2),(8,0),(24,6),(29,16),(26,27),(1,56),(16,59)]]
 for expr,expected in [("2³","2^3"),("5²","5^2"),("10²","10^2"),
@@ -90,7 +125,7 @@ for expr,expected in [("2³","2^3"),("5²","5^2"),("10²","10^2"),
             assert text==expected,(expr,reverse,text)
 # Independently position raised digits. Lower, small digits must stay on the baseline.
 for expr,expected in [("2³","2^3"),("2⁻³","2^-3"),("2-3","2-3"),("3²+4²","3^2+4^2"),("2¹⁰","2^10"),
-                      ("(2+3)²","(2+3)^2"),("2s+4","23+4"),("2³4","2^3?")]:
+                      ("(2+3)²","(2+3)^2"),("2s+4","23+4"),("2³4","2^3?"),(")2","?2")]:
     lines=[]
     x=300
     for c in expr:
@@ -148,6 +183,7 @@ with tempfile.TemporaryDirectory() as d:
     assert not (Path(d)/"ink.sock").exists()
     # A noisy, previously uncertain 3. Save a single normalized example,
     # then vary the trace and direction and verify learning in a new process.
+    original_three = chars["3"]
     chars["3"]=[[(0,10),(8,-4),(29,3),(38,15),(34,26),(17,24),
                  (31,26),(38,49),(33,51),(14,66),(5,52)]]
     events,args=sample("2+3")
@@ -205,5 +241,21 @@ with tempfile.TemporaryDirectory() as d:
     for expr in ["2+3","8÷2","4*5","9-6","0123456789"]:
         events,args=sample(expr)
         assert replay()==expr.replace("÷","/"),(expr,replay())
+    # Reproduce a mislabeled calibration cell. A deliberate correction
+    # should win over an exact calibration hit for the same ink.
+    grid = rows.read_bytes()
+    swapped = bytearray(grid)
+    for row in range(4):
+        a,b = (14*row+3)*441,(14*row+8)*441
+        swapped[a:a+441],swapped[b:b+441] = grid[b:b+441],grid[a:a+441]
+    rows.write_bytes(swapped)
+    chars["3"][0][3]=(38,15)
+    events,args=sample("2+3")
+    assert replay()=="2+8"
+    sp.run([client,"--learn","3",output[3]],check=True)
+    assert replay()=="2+3"
+    rows.write_bytes(grid)
+    chars["3"] = original_three
+    layout_cases([client])
     print("Four calibration rows, invalid cells, persistence and recognition passed")
 print("Recognition, output geometry and one-shot reader passed")
