@@ -289,6 +289,27 @@ static char calibrated(const Mask ink) {
     return best <= 225 && runner - best > imax(24, best / 4) ? result : 0;
 }
 
+// Follow the pen from top to bottom. A 2 with a short foot can have
+// the same endpoints as ')' but turns back to the right at the bottom.
+static int two_with_foot(Line *a, int l, int t, int w, int h) {
+    Point start = a->p[0], end = a->p[a->n - 1];
+    int reverse = start.y > end.y;
+    Point head = reverse ? end : start, foot = reverse ? start : end;
+    if (w < 6 || w * 3 < h || head.y - t > h / 3 || head.x - l > w / 3 ||
+        (foot.y - t) * 5 < 4 * h)
+        return 0;
+    int arc = 0;
+    for (int i = 0; i < a->n; i++) {
+        Point p = a->p[reverse ? a->n - 1 - i : i];
+        if ((p.x - l) * 4 >= 3 * w && (p.y - t) * 2 < h)
+            arc = 1;
+        if (arc && (p.y - t) * 5 >= 4 * h && (p.x - l) * 4 <= w &&
+            (foot.x - p.x) * 5 >= 2 * w)
+            return 1;
+    }
+    return 0;
+}
+
 static char symbol(Line **s, int n, int l, int t, int r, int b, int height, Mask sample) {
     int w = imax(1, r - l), h = imax(1, b - t);
     if (imax(w, h) < imax(8, height / 6))
@@ -311,6 +332,7 @@ static char symbol(Line **s, int n, int l, int t, int r, int b, int height, Mask
         }
         return match;
     }
+    int two = n == 1 && two_with_foot(s[0], l, t, w, h);
     if (n == 1 && w > 3 * h)
         return '-';
     // A straight, sloping stroke may be either a one or a division bar.
@@ -344,7 +366,7 @@ static char symbol(Line **s, int n, int l, int t, int r, int b, int height, Mask
                     backtrack += imax(0, (prev - y) * direction);
                     prev = y;
                 }
-                if (backtrack < h / 8 && a->n > 2 && w * 10 < h * 6) {
+                if (!two && backtrack < h / 8 && a->n > 2 && w * 10 < h * 6) {
                     if (imin(start.x, end.x) - l > w / 4)
                         return '(';
                     if (r - imax(start.x, end.x) > w / 4)
@@ -434,6 +456,8 @@ static char symbol(Line **s, int n, int l, int t, int r, int b, int height, Mask
             scores['2'] += 280;
         }
     }
+    if (two && scores['2'] < 1300)
+        scores['2'] /= 2;
     // A continuous five needs ink down the left side of its upper half.
     if (n == 1 && scores['3'] < 1000) {
         int leftInk = 0;
@@ -507,12 +531,19 @@ static void recognize(Ink *ink, int x, int y, int w, int h, Reading *reading) {
             return;
         }
         int j = i + 1, l = picked[i]->l, r = picked[i]->r, t = picked[i]->t, b = picked[i]->b;
+        int size = baseBottom - baseTop;
         while (j < n && picked[j]->l <= r + 1) {
             // Slightly overlapping tall strokes commonly belong to adjacent
             // digits. Keep crossing bars and short secondary strokes together.
             Line *next = picked[j];
             // A raised digit can overlap the base slightly in x.
-            if (next->b < t && next->l > (l + r) / 2 && b - t >= h / 2)
+            int span = b - t, nh = next->b - next->t, nw = next->r - next->l;
+            // Split only upper-right ink that extends beyond the base.
+            // A short horizontal sign may sit just inside the cap height.
+            if (span >= 16 && next->l > (l + r) / 2 && next->r > r &&
+                next->t < t && (b - next->b) * 2 >= span &&
+                ((nh * 4 >= span && nh * 10 <= 9 * span) ||
+                 (nw >= 8 && nw > 3 * nh && (next->b - t) * 8 <= span)))
                 break;
             if (r - l > 3 && next->r - next->l > 3 &&
                 (r - next->l) * 4 < imin(r - l, next->r - next->l))
@@ -522,18 +553,19 @@ static void recognize(Ink *ink, int x, int y, int w, int h, Reading *reading) {
             b = imax(b, picked[j]->b);
             j++;
         }
-        int size = baseBottom - baseTop;
         int raised = size > 0 && l - previousRight <= size && (b - t) * 4 >= size &&
                      (b - t) * 10 <= 9 * size && (baseBottom - b) * 2 >= size &&
                      t < baseTop + size / 6;
         Mask sample = {0};
-        char c = symbol(picked + i, j - i, l, t, r, b, h, sample);
+        int highSign = !exponent && size > 0 && l - previousRight <= size &&
+                       (b - baseTop) * 8 <= size && r - l >= 8 && r - l > 3 * (b - t);
+        int scale = raised || highSign ? imin(h, size / 2) : h;
+        char c = symbol(picked + i, j - i, l, t, r, b, scale, sample);
         if (raised && c == '|')
             c = '1';
         int digit = c >= '0' && c <= '9';
         // A superscript minus is short, so use its position above the base.
-        int raisedMinus = !exponent && size > 0 && c == '-' && b < baseTop &&
-                          l - previousRight <= size;
+        int raisedMinus = highSign && c == '-';
         if ((raised && (digit || c == '?')) || raisedMinus) {
             if (!exponent) {
                 if (k >= 23) {

@@ -63,6 +63,31 @@ for expr,slant,pitch in [("12*34",0,60),("(5+3)*2",0,60),("8÷2",0,60),
     for cmd in [["build/host"]]+([[os.environ["QEMU_ARM"],"build/pen"]] if os.getenv("QEMU_ARM") else []):
         text=sp.check_output(cmd+["--replay"]+args,input=data,text=True).strip()
         assert text==expr.replace("÷","/"),(expr,text)
+# Tight spacing, low superscripts and short feet, including reverse pen direction.
+short_two=[[(0,2),(8,0),(24,6),(29,16),(26,27),(1,56),(16,59)]]
+for expr,expected in [("2³","2^3"),("5²","5^2"),("10²","10^2"),
+                      ("3²+4²","3^2+4^2"),("2⁻²","2^-2"),("2-2","2-2"),
+                      ("(2)","(2)"),("24÷6","24/6"),("123+456","123+456")]:
+    for reverse in (False, True):
+        lines=[]
+        x=300
+        last_small=False
+        for c in expr:
+            small=c in "²³⁻"
+            label={"²":"2","³":"3","⁻":"-"}.get(c,c)
+            if small and not last_small:
+                x-=20
+            scale=.5 if small else 1
+            top=434 if small else 450
+            for line in (short_two if label == "2" and "^" in expected else chars[label]):
+                lines.append([(x+round(a*scale),top+round(b*scale))
+                              for a,b in (line[::-1] if reverse else line)])
+            x+=26 if small else 52
+            last_small=small
+        data="".join("%d %d %d\n"%e for e in events_for(lines))
+        for cmd in [["build/host"]]+([[os.environ["QEMU_ARM"],"build/pen"]] if os.getenv("QEMU_ARM") else []):
+            text=sp.check_output(cmd+["--replay","300","430",str(x-300),"80",str(len(lines))],input=data,text=True).strip()
+            assert text==expected,(expr,reverse,text)
 # Independently position raised digits. Lower, small digits must stay on the baseline.
 for expr,expected in [("2³","2^3"),("2⁻³","2^-3"),("2-3","2-3"),("3²+4²","3^2+4^2"),("2¹⁰","2^10"),
                       ("(2+3)²","(2+3)^2"),("2s+4","23+4"),("2³4","2^3?")]:

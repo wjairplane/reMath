@@ -16,7 +16,7 @@ import (
 	"github.com/wjairplane/reMath/windows/release"
 )
 
-const baseline = 40500
+const baseline = 40600
 
 type snapshot struct {
 	Revision          int
