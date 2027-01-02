@@ -186,10 +186,131 @@ static int learn_digit(const char *label, const char *bits) {
     return 0;
 }
 
+// Guided calibration uses fixed screen cells and preserves aspect ratio,
+// especially for straight ones, division slashes and subtraction bars.
+#define ROWFILE DIGITS ".rows"
+#define CELLS 14
+static const char labels[] = "0123456789+-*/";
+typedef Mask Practice[CELLS];
+static Practice rows[EXAMPLES];
+
+static int load_rows(void) {
+    memset(rows, 0, sizeof rows);
+    int f = open(ROWFILE, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (f < 0)
+        return errno == ENOENT;
+    ssize_t n = read(f, rows, sizeof rows);
+    close(f);
+    if (n == sizeof rows)
+        return 1;
+    memset(rows, 0, sizeof rows);
+    return 0;
+}
+
+static void shape(Mask out, Line **lines, int n, int l, int t, int r, int b) {
+    int size = imax(1, imax(r - l, b - t));
+    for (int i = 0; i < n; i++) {
+        Line *line = lines[i];
+        int u = 0, v = 0;
+        for (int j = 0; j < line->n; j++) {
+            int x = 10 + (line->p[j].x * 2 - l - r) * 10 / size;
+            int y = 10 + (line->p[j].y * 2 - t - b) * 10 / size;
+            segment(out, j ? u : x, j ? v : y, x, y);
+            u = x;
+            v = y;
+        }
+    }
+}
+
+static void save_row(Ink *ink, int row, char reply[25]) {
+    strcpy(reply, "invalid");
+    if (row < 0 || row >= 4 || ink->n >= MAX_LINES)
+        return;
+    int top = 480 + row * 320;
+    Practice next = {0};
+    for (int c = 0; c < CELLS; c++) {
+        int left = 114 + c * 84;
+        Line *lines[MAX_LINES];
+        int n = 0, l = 1404, t = 1872, r = 0, b = 0;
+        for (int i = 0; i < ink->n; i++) {
+            Line *a = &ink->lines[i];
+            if (!a->n || a->b < top || a->t >= top + 150 || a->r < left || a->l >= left + 84)
+                continue;
+            if (a->l < left || a->r >= left + 84 || a->t < top || a->b >= top + 150) {
+                snprintf(reply, 25, "border %c", labels[c]);
+                return;
+            }
+            lines[n++] = a;
+            l = imin(l, a->l);
+            r = imax(r, a->r);
+            t = imin(t, a->t);
+            b = imax(b, a->b);
+        }
+        if (!n || n > 5 || imax(r - l, b - t) < 16 || (c < 10 && b - t < 16)) {
+            snprintf(reply, 25, "retry %c", labels[c]);
+            return;
+        }
+        shape(next[c], lines, n, l, t, r, b);
+    }
+    strcpy(reply, "storage");
+    if (!load_rows())
+        return;
+    memmove(rows + 1, rows, sizeof rows - sizeof next);
+    memcpy(rows[0], next, sizeof next);
+    int f = open(ROWFILE ".new", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (f < 0)
+        return;
+    int ok = write(f, rows, sizeof rows) == sizeof rows && !fsync(f);
+    if (close(f) || !ok || rename(ROWFILE ".new", ROWFILE)) {
+        unlink(ROWFILE ".new");
+        return;
+    }
+    strcpy(reply, "saved");
+}
+
+static char calibrated(const Mask ink) {
+    int best = 301, runner = 301;
+    char result = 0;
+    for (int c = 0; c < CELLS; c++) {
+        int score = 301;
+        for (int i = 0; i < EXAMPLES; i++) {
+            const unsigned char *ref = rows[i][c];
+            if (memchr(ref, 1, sizeof(Mask)))
+                score = imin(score, distance_to(ink, ref) + distance_to(ref, ink));
+        }
+        if (score < best) {
+            runner = best;
+            best = score;
+            result = labels[c];
+        } else
+            runner = imin(runner, score);
+    }
+    // Leave close calls to the ordinary classifier and review UI.
+    return best <= 225 && runner - best > imax(24, best / 4) ? result : 0;
+}
+
 static char symbol(Line **s, int n, int l, int t, int r, int b, int height, Mask sample) {
     int w = imax(1, r - l), h = imax(1, b - t);
     if (imax(w, h) < imax(8, height / 6))
         return '.';
+    Mask square = {0};
+    shape(square, s, n, l, t, r, b);
+    char match = calibrated(square);
+    if (match) {
+        if (match >= '0' && match <= '9') {
+            for (int i = 0; i < n; i++) {
+                int px = 0, py = 0;
+                for (int j = 0; j < s[i]->n; j++) {
+                    Point p = s[i]->p[j];
+                    int u = (p.x - l) * 20 / w, v = (p.y - t) * 20 / h;
+                    segment(sample, j ? px : u, j ? py : v, u, v);
+                    px = u;
+                    py = v;
+                }
+            }
+        }
+        return match;
+    }
     if (n == 1 && w > 3 * h)
         return '-';
     // A straight, sloping stroke may be either a one or a division bar.
@@ -358,6 +479,7 @@ typedef struct {
 
 static void recognize(Ink *ink, int x, int y, int w, int h, Reading *reading) {
     load_digits();
+    load_rows();
     char *result = reading->text;
     Line *picked[MAX_LINES];
     int n = 0, k = 0;

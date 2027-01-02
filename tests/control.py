@@ -51,9 +51,16 @@ with TemporaryDirectory() as tmp:
     run("mode","456")
     run("end","456")
     run("check",ok=False)
+    assert b"recording" in run("mode","888","calibration")
+    run("check",ok=False)
+    run("row","887","0",ok=False)
+    run("row","888","0")
+    run("end","888")
+    rows=base/"root/remath/digits.v1.rows"
+    rows.touch()
     profile=base/"root/remath/digits.v1"
     profile.touch()
-    assert run("forget")==b"cleared\n" and not profile.exists()
+    assert run("forget")==b"cleared\n" and not profile.exists() and not rows.exists()
     profile.touch()
     version.write_text('IMG_VERSION="3.29.1.3"')
     run("check",ok=False)

@@ -57,3 +57,9 @@ To publish a compatible release, bump the displayed version in src/Writer.qml, r
 ### Personal recognition in 4.2.2
 
 The reader returns up to 24 normalized 21 × 21 masks through the private socket for the current review. Geometry-only decisions skip mask capture. The original trajectories remain in RAM. Explicitly saving a digit sends that single mask and label to the local helper. It stores up to four samples per digit in /home/root/remath/digits.v1 (17,640 bytes, mode 0600), replacing the file by rename. Normalized shapes are compared using the same symmetric distance as the default templates, with a cutoff of 450 and a 25% preference for close personal matches. The general classifier penalizes closed-loop labels for strokes with widely separated endpoints. These heuristics need tablet validation. Learning never changes the output font.
+
+### Guided calibration
+
+The document-owned writer draws temporary guides at screen x=114 with 14 cells of width 84 and height 150. Row tops start at y=480 and advance by 320. Only controls above the guides handle touches. The stock notebook handles the pen. The one-shot reader starts without a write ticket. Save requests the current row by index over the local socket. Each cell must contain one to five strokes and no stroke may straddle its boundary. Geometry checks cannot verify the intended symbol.
+
+The helper scales each cell to an aspect-preserving 21 × 21 mask and atomically replaces digits.v1.rows with the newest four complete rows. A new process reads this file on recognition. A close match with sufficient separation from the next class takes priority. Otherwise the regular recognizer and individual samples decide. Erase samples or uninstall before rolling back to a version that cannot manage these files.

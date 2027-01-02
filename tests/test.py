@@ -91,7 +91,7 @@ scene = (out/"applied/qml/DocumentView.qml").read_text().replace("import net.asi
 for name,content in {
     "SelectionContextualMenu": source,
     "CommandExecutor": """Item {
-        function executeCommand(cmd, args) { return JSON.stringify({stderr: args[0]==="recognize" && parent.parent.parent.writes === 2 ? "2,4,3" : "", stdout: args[0]==="learn" ? "saved" : args[0]==="forget" ? "cleared" : ["mode","resume","arm"].indexOf(args[0])>=0 ? "recording" : args[0]==="recognize" ? "2+3\\n"+"1".repeat(441)+"\\n-\\n"+"1".repeat(441) : (parent.parent.parent.armed ? "ready" : "")}) }
+        function executeCommand(cmd, args) { return JSON.stringify({stderr: args[0]==="recognize" && parent.parent.parent.writes === 2 ? "2,4,3" : "", stdout: args[0]==="row" ? "saved" : args[0]==="end" ? "" : args[0]==="learn" ? "saved" : args[0]==="forget" ? "cleared" : ["mode","resume","arm"].indexOf(args[0])>=0 ? "recording" : args[0]==="recognize" ? "2+3\\n"+"1".repeat(441)+"\\n-\\n"+"1".repeat(441) : (parent.parent.parent.armed ? "ready" : "")}) }
     }
 """,
     "AsyncCommandExecutor": """Item {
@@ -282,6 +282,30 @@ assert update("restore")=="confirmRestore"
 assert doc.property("writes")==0
 QMetaObject.invokeMethod(panel,"finish",Q_ARG("QVariant","close"))
 QTest.qWait(100)
+practice=choose()
+from PySide6.QtCore import QPoint, Qt
+def tap(x,y):
+    QTest.qWait(40)
+    QTest.mouseClick(windows[-1],Qt.LeftButton,Qt.NoModifier,QPoint(x,y))
+    QTest.qWait(40)
+tap(480,1872-244-105+200)
+assert practice.property("calibrating") and not practice.property("waiting")
+QMetaObject.invokeMethod(practice,"practice")
+assert not practice.property("collecting")
+doc.setProperty("toolbarTool",15)
+doc.setProperty("toolbarGesture",1)
+for n in range(4):
+    tap(400,270)
+    assert practice.property("collecting")
+    QTest.qWait(50)
+    if n==0: windows[-1].grabWindow().save("build/calibration.png")
+    tap(400,270)
+    assert practice.property("rowsSaved")==n+1 and not practice.property("collecting")
+assert doc.property("writes")==0
+tap(950,270)
+QTest.qWait(100)
+doc.setProperty("toolbarTool",11)
+doc.setProperty("toolbarGesture",6)
 mode=choose()
 for _ in range(2):
     assert QMetaObject.invokeMethod(mode,"startMode")

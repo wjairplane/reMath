@@ -35,6 +35,9 @@ def sample(expression,reverse=False,slant=0,pitch=60):
     w=(len(expression)-1)*pitch+40+int(60*slant)
     count=len(lines)
     lines.append([(270,410),(340+w,411),(340+w,539),(265,540),(270,410)])
+    return events_for(lines),["300","450",str(w),"60",str(count)]
+
+def events_for(lines):
     events=[]
     for line in lines:
         events.append((1,330,1))
@@ -44,7 +47,7 @@ def sample(expression,reverse=False,slant=0,pitch=60):
                 events.extend([(3,0,round((1871-y)*20966/1871)),
                                (3,1,round(x*15725/1403)),(3,24,1100),(0,0,0)])
         events.extend([(1,330,0),(3,24,0),(0,0,0)])
-    return events,["300","450",str(w),"60",str(count)]
+    return events
 
 for expr in ["2+3","4*5","9-6","8/2","10+7","1.5+2","0123456789"]:
     events,args=sample(expr)
@@ -131,4 +134,35 @@ with tempfile.TemporaryDirectory() as d:
     profile.unlink()
     assert replay()==before
     print("Personal sample improved",before,"to 2+3 on varied replay")
+    def practice(row, skip=None, cross=False):
+        lines=[[(x+136+84*i,y+520+320*row) for x,y in line]
+               for i,c in enumerate("0123456789+-*÷") if i!=skip for line in chars[c]]
+        if cross: lines.append([(180,530),(220,560)])
+        proc=sp.Popen([binary],stdin=sp.PIPE)
+        assert proc.wait(timeout=2)==0
+        # Keep pipe writes atomic and aligned like evdev records.
+        batch=events_for(lines)
+        for i in range(0,len(batch),64):
+            chunk=b"".join(struct.pack("@llHHi",0,0,*e) for e in batch[i:i+64])
+            assert os.write(proc.stdin.fileno(),chunk)==len(chunk)
+        proc.stdin.flush()
+        sleep(.1)
+        response=sp.check_output([client,"--row",str(row)],text=True).strip()
+        proc.stdin.close()
+        return response
+    rows=Path(d)/"digits.rows"
+    assert practice(0,skip=2)=="retry 2" and not rows.exists()
+    assert practice(0)=="saved"
+    stored=rows.read_bytes()
+    assert len(stored)==441*14*4 and rows.stat().st_mode & 0o077 == 0
+    assert all(any(stored[441*i:441*(i+1)]) for i in range(14))
+    assert replay()=="2+3"
+    assert practice(0,cross=True)=="border 0" and rows.read_bytes()==stored
+    for i in range(1,4):
+        assert practice(i)=="saved"
+    assert all(any(rows.read_bytes()[441*i:441*(i+1)]) for i in range(56))
+    for expr in ["2+3","8÷2","4*5","9-6","0123456789"]:
+        events,args=sample(expr)
+        assert replay()==expr.replace("÷","/"),(expr,replay())
+    print("Four calibration rows, invalid cells, persistence and recognition passed")
 print("Recognition, output geometry and one-shot reader passed")

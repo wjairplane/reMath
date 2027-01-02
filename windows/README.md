@@ -29,6 +29,17 @@ On Linux or WSL with Go 1.25.7, Python 3 and Zig 0.13.0, run ./build.sh from the
 
 To test stock provisioning with the official archive, set XOVI_TEST_ARCHIVE to its local path before running the Windows build script. The test substitutes a simulated tablet UI and firmware table.
 
+## 4.2.3 guided calibration
+
+Update directly from 4.2.1 or 4.2.2. Stop recording, then use **Math → Calculate → Updates → Check updates**. Install and sync before restarting the UI.
+
+1. On a fresh portrait scratch page at normal zoom, make a starter mark near the top. Lasso it and tap **Math → Calculate → Calibrate**.
+2. Select Ballpoint manually. Lift the pen away and tap **Start row** with a finger. Write one symbol per labeled box, in order, within 60 seconds. Leave space at each edge. Use either ÷ or / in the last box.
+3. Lift the pen and tap **Save row** with a finger. Use a new row if any symbol was wrong. The app checks for missing ink and border crossings and trusts your labels. Avoid erasing or moving the page during capture.
+4. Repeat for up to four rows on this page, then tap **Finish**. Use a new scratch page for more attempts. The latest four successful rows are kept locally. Edit → Erase samples removes all individual and row samples.
+
+The guides are temporary. Practice ink remains on the notebook page and can sync normally. Each recording reads all pen contacts into RAM. Only explicitly saved shapes persist in the reMath profile. Calibration never writes an answer.
+
 ## 4.2.2 personal digit samples
 
 Update through the tablet as usual. Write a fresh expression such as 2+3 in Math mode, lasso it and choose Calculate. Open Edit. Tap a misread digit and correct it on the keypad. If the result originally contained question marks, correct them first. Tap the digit you want to teach if needed, then choose **Save 3 as a local sample** for a 3. Wait for **Saved 3**. Try another expression on a blank area. Save a few natural variations of the digits that get confused.

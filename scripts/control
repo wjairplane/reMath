@@ -16,7 +16,7 @@ if [ "${1:-}" = uninstall ]; then
     fi
     "$home/pen" --stop >/dev/null 2>&1 || true
     rm -f "$home/session" "$home/ink.sock" "$patch" "$home/armed" "$home/pen" "$home/control" "$home/.installed"
-    rm -f "$home/digits.v1" "$home/digits.v1.new" "$home/update" "$home/next.json" "$home/backup.json" "$home/revision" "$home/pending" "$home/update.tmp" "$qrr/remath.qmd.tmp"
+    rm -f "$home/digits.v1" "$home/digits.v1.new" "$home/digits.v1.rows" "$home/digits.v1.rows.new" "$home/update" "$home/next.json" "$home/backup.json" "$home/revision" "$home/pending" "$home/update.tmp" "$qrr/remath.qmd.tmp"
     rmdir "$home"
     exit
 fi
@@ -54,20 +54,20 @@ case "${1:-}" in
     learn|forget)
         [ "$(cat "$home/.installed")" = "$version" ] || fail "Firmware changed"
         if [ "$1" = forget ]; then
-            rm -f "$home/digits.v1" "$home/digits.v1.new"
+            rm -f "$home/digits.v1" "$home/digits.v1.new" "$home/digits.v1.rows" "$home/digits.v1.rows.new"
             echo cleared
             exit 0
         fi
         [ "$#" = 3 ] || fail "Need digit and sample"
         exec "$home/pen" --learn "$2" "$3" ;;
-    arm|mode|resume|end|check|recognize|answer|stop)
+    row|arm|mode|resume|end|check|recognize|answer|stop)
         if [ "$1" != stop ] && [ "$1" != end ]; then
             [ ! -e "$home/pending" ] || fail "Restore interrupted update"
         fi
         [ "$(cat "$home/.installed")" = "$version" ] || fail "Firmware changed"
         session="$home/session"
         case "$1" in
-            mode|resume|end)
+            row|mode|resume|end)
                 case "${2:-}" in ''|*[!0-9]*) fail "Invalid mode ID" ;; esac
                 if [ "$1" != mode ]; then
                     [ "$(cat "$session")" = "$2" ] || fail "Mode stopped"
@@ -79,6 +79,8 @@ case "${1:-}" in
                 fi ;;
         esac
         case "$1" in
+            row) [ "$#" = 3 ] && [ ! -e "$home/armed" ] || fail "Not calibrating"
+                 exec "$home/pen" --row "$3" ;;
             arm|mode|resume) [ "$1" != arm ] || [ "${2:-}" = disposable ] || fail "Use arm disposable"
                  "$home/pen" --probe
                  if [ "$1" = arm ]; then rm -f "$session"; fi
@@ -86,7 +88,7 @@ case "${1:-}" in
                  "$home/pen" --stop >/dev/null 2>&1 || true
                  rm -f "$home/armed" "$home/ink.sock"
                  "$home/pen" --record || fail "Cannot start digitizer reader"
-                 touch "$home/armed"
+                 if [ "${3:-}" != calibration ]; then touch "$home/armed"; fi
                  if [ "$1" != arm ] && [ "$(cat "$session")" != "$2" ]; then
                      "$home/pen" --stop || true
                      rm -f "$home/armed"

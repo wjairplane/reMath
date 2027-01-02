@@ -30,6 +30,118 @@ Item {
     property bool paused: false
     property bool modePrompt: false
     property double deadline: 0
+    property bool calibrating: false
+    property bool collecting: false
+    property int practiceRow: 0
+    property int rowsSaved: 0
+    property string rowStatus: ""
+    function calibrate() {
+        if (authorized || failure || done || recording || modeId || !valid()) return
+        waiting = false
+        calibrating = true
+        expiry.interval = 120000
+        expiry.restart()
+    }
+    function practice() {
+        if (!calibrating || done || practiceRow >= 4) return
+        if (!valid()) { finish("view changed"); return }
+        if (!ready) return
+        try {
+            if (!collecting) {
+                var idText = String(Date.now())
+                var started = JSON.parse(commands.executeCommand("/home/root/remath/control",
+                                                               ["mode",idText,"calibration"]))
+                if (started.stdout.indexOf("recording") < 0) {
+                    rowStatus = "Move pen away, then retry"
+                    return
+                }
+                modeId = idText
+                collecting = true
+                rowStatus = ""
+                expiry.interval = 60000
+            } else {
+                var reply = JSON.parse(commands.executeCommand("/home/root/remath/control",
+                                                              ["row",modeId,String(practiceRow)]))
+                var status = reply.stdout.trim()
+                commands.executeCommand("/home/root/remath/control", ["end",modeId])
+                modeId = ""
+                collecting = false
+                if (status === "saved") {
+                    rowsSaved++
+                    rowStatus = "Saved locally"
+                } else {
+                    rowStatus = "Row skipped · " + (status || "Reader unavailable")
+                }
+                practiceRow++
+                expiry.interval = 120000
+            }
+            expiry.restart()
+        } catch (error) { finish("calibration unavailable") }
+    }
+    Item {
+        anchors.fill: parent
+        visible: job.calibrating && !job.done
+        Rectangle {
+            x: 114; y: 116; width: 1176; height: 212
+            radius: 12
+            border.width: 2
+            Text {
+                x: 28; y: 20; font.pixelSize: 31
+                text: "Calibration   ·   " + job.rowsSaved + " saved   " + job.rowStatus
+            }
+            Text {
+                x: 28; y: 72; font.pixelSize: 24
+                text: job.practiceRow >= 4 ? "Page complete. Tap Finish. Use a fresh page for more rows." :
+                      !job.ready ? "Select Ballpoint. Use a blank portrait page at normal zoom." :
+                      job.collecting ? "Write one symbol per box. Lift the pen and tap Save row with a finger." :
+                      "60 seconds per row. Save stores shapes locally. Practice ink stays on this page."
+            }
+            Row {
+                x: 20; y: 120; spacing: 20
+                Repeater {
+                    model: 2
+                    Rectangle {
+                        width: 558; height: 72; border.width: 2
+                        property bool available: index === 1 || (job.ready && job.practiceRow < 4)
+                        color: index === 0 && available ? "black" : "white"
+                        Text {
+                            anchors.centerIn: parent
+                            font.pixelSize: 26
+                            color: !parent.available ? "#888888" : index === 0 ? "white" : "black"
+                            text: index === 1 ? (job.collecting ? "Discard row and finish" : "Finish") :
+                                  job.collecting ? "Save row" : job.practiceRow >= 4 ? "Complete" :
+                                  "Start row " + (job.practiceRow + 1)
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: parent.available
+                            onClicked: { if (index === 1) job.finish("calibration finished"); else job.practice() }
+                        }
+                    }
+                }
+            }
+        }
+        // Only the controls above accept input. These guides pass the pen to xochitl.
+        Row {
+            x: 114; y: 480 + 320 * job.practiceRow
+            visible: job.practiceRow < 4
+            Repeater {
+                model: job.calibrating ? 14 : 0
+                Rectangle {
+                    width: 84; height: 150
+                    color: "transparent"
+                    border.color: job.collecting ? "#666666" : "#aaaaaa"
+                    border.width: 2
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: -52
+                        font.pixelSize: 34
+                        text: "0123456789+−×÷".charAt(index)
+                    }
+                }
+            }
+        }
+    }
     function active() {
         return !done && valid() && Date.now() < deadline
     }
@@ -64,7 +176,7 @@ Item {
     }
     function stopMode() { finish("mode stopped") }
     Rectangle {
-        visible: !!job.modeId && !job.done
+        visible: !!job.modeId && !job.done && !job.calibrating
         anchors.horizontalCenter: parent.horizontalCenter
         y: 12
         width: 346
@@ -441,10 +553,20 @@ Item {
         Rectangle {
             visible: !job.authorized && !job.failure && !job.recording
             y: 162
-            width: parent.width
+            width: parent.width/2
             height: 80
             border.width: 1
-            Text { anchors.centerIn: parent; text: "reMath 4.2.2 · Updates"; font.pixelSize: 24 }
+            Text { anchors.centerIn: parent; text: "Calibrate…"; font.pixelSize: 24 }
+            MouseArea { anchors.fill: parent; onClicked: job.calibrate() }
+        }
+        Rectangle {
+            visible: !job.authorized && !job.failure && !job.recording
+            y: 162
+            x: parent.width/2
+            width: parent.width/2
+            height: 80
+            border.width: 1
+            Text { anchors.centerIn: parent; text: "reMath 4.2.3 · Updates"; font.pixelSize: 24 }
             MouseArea { anchors.fill: parent; onClicked: { job.updateState = "menu"; expiry.restart() } }
         }
         Rectangle {
@@ -467,7 +589,7 @@ Item {
                       job.updateState === "confirmRestart" ? "Restart notebook app now? Save and sync first." :
                       job.updateState === "confirmRestore" ? "Restore the previous reMath files?" :
                       job.updateState === "error" ? "Failed · Check Wi-Fi, clock or backup availability" :
-                      "reMath 4.2.2 · Wi-Fi required to check GitHub"
+                      "reMath 4.2.3 · Wi-Fi required to check GitHub"
             }
             Text { x: 760; y: 12; text: "×"; font.pixelSize: 40; visible: !job.updating }
             MouseArea {

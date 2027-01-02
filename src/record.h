@@ -46,6 +46,10 @@ static int request_ink(Request q, int review) {
     if (poll(&p, 1, 1200) <= 0 || recv(s, &answer, sizeof answer, 0) != sizeof answer)
         return 6;
     close(s);
+    if (q.count == -1) {
+        puts(answer.text);
+        return 0;
+    }
     if (q.w) {
         fprintf(stderr, "%d,%d,%d\n", q.count, answer.enclosed, answer.groups);
         puts(answer.text);
@@ -100,8 +104,13 @@ static int serve(int dev, int server) {
             Reading answer = {0};
             struct pollfd wait = {client, POLLIN, 0};
             if (poll(&wait, 1, 250) > 0 && recv(client, &q, sizeof q, 0) == sizeof q) {
-                if (q.w > 0 && q.w <= 1404 && q.h > 0 && q.h <= 1872 && q.x >= 0 && q.x <= 1404 &&
-                    q.y >= 0 && q.y <= 1872)
+                if (q.count == -1) {
+                    if (r.down)
+                        strcpy(answer.text, "pen down");
+                    else
+                        save_row(&r.ink, q.y, answer.text);
+                } else if (q.w > 0 && q.w <= 1404 && q.h > 0 && q.h <= 1872 && q.x >= 0 &&
+                           q.x <= 1404 && q.y >= 0 && q.y <= 1872)
                     recognize(&r.ink, q.x, q.y, q.w, q.h, &answer);
                 unlink(INK_SOCKET);
                 send(client, &answer, sizeof answer, MSG_NOSIGNAL);
@@ -161,6 +170,12 @@ static int ink_command(int argc, char **argv) {
         if (fd < 0 || !ready())
             return 4;
         return start_reader(fd);
+    }
+    if (argc == 3 && !strcmp(argv[1], "--row")) {
+        int row = coordinate(argv[2], 0, 3);
+        if (row < 0)
+            return 2;
+        return request_ink((Request){.count = -1, .y = row}, 0);
     }
     if (argc != 7)
         return 2;

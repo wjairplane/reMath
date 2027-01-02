@@ -1,6 +1,17 @@
 # reMath
 
-Offline handwriting arithmetic inside the original reMarkable 2 notebook. **4.2.2 is experimental.** Review every expression before writing.
+Offline handwriting arithmetic inside the original reMarkable 2 notebook. **4.2.3 is experimental.** Review every expression before writing.
+
+## 4.2.3 guided calibration
+
+Update directly from 4.2.1 or 4.2.2. Stop recording, then use **Math → Calculate → Updates → Check updates**. Install and sync before restarting the UI.
+
+1. On a fresh portrait scratch page at normal zoom, make a starter mark near the top. Lasso it and tap **Math → Calculate → Calibrate**.
+2. Select Ballpoint manually. Lift the pen away and tap **Start row** with a finger. Write one symbol per labeled box, in order, within 60 seconds. Leave space at each edge. Use either ÷ or / in the last box.
+3. Lift the pen and tap **Save row** with a finger. Use a new row if any symbol was wrong. The app checks for missing ink and border crossings and trusts your labels. Avoid erasing or moving the page during capture.
+4. Repeat for up to four rows on this page, then tap **Finish**. Use a new scratch page for more attempts. The latest four successful rows are kept locally. Edit → Erase samples removes all individual and row samples.
+
+The guides are temporary. Practice ink remains on the notebook page and can sync normally. Each recording reads all pen contacts into RAM. Only explicitly saved shapes persist in the reMath profile. Calibration never writes an answer.
 
 ## 4.2.2 personal digit samples
 
