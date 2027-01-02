@@ -8,9 +8,9 @@ If `2³` appears as `23`, select the 3 in Edit and tap **x^y** to insert the pow
 
 The calculator accepts integer exponents from −32 through 32, subject to the existing output and rounding limits. Powers associate to the right and bind before unary minus. For example, `-2^2` gives −4 and `(-2)^2` gives 4. Zero raised to zero or a negative exponent is rejected. Handwriting support covers raised digits and a leading raised minus, with no nested handwriting layout.
 
-## Quick Settings shortcut (preview)
+## Quick Settings shortcut
 
-Install the Watch Mode preview with the updated installer once and restart the UI. The public 4.4.0 updater alone cannot add this shortcut. Reinstallation resets the previous update backup.
+Run the 4.5.0 Android or Windows installer once and restart the UI. The public 4.4.0 updater alone cannot add this shortcut. Reinstallation resets the previous update backup.
 
 Open a portrait scratch notebook at normal zoom. Lift the pen, swipe down from the upper-right corner and tap **Start Watch Mode** with a finger. This starts Math Mode immediately. Check for **Math recording · Stop** before writing. Use that button or **Stop Watch Mode** in Quick Settings to end the session. No recording starts from the file browser.
 

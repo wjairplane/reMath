@@ -1,7 +1,7 @@
 # reMath Setup for Windows x64
-## Settings in reMath 4.4.0
+## Quick Settings in reMath 4.5.0
 
-This build adds **Settings → reMath** on the reMarkable 2. The published Online Setup v1 lacks this patch. Use **Install latest** once with this build, even if the version already matches. This replaces the updater and clears the previous rollback backup. Close notebooks and finish syncing first. Restart the UI after installation.
+Open a portrait notebook and choose **Quick Settings → Start Watch Mode**. This starts recording immediately. To enable the shortcut, sync and close your notebooks and run **Install latest** once with this installer. This replaces the updater and clears the rollback backup. Restart the UI after installation.
 
 Choose **Calibrate handwriting**, **Math Mode** or **Record one expression**, tap **Done** and open a portrait scratch notebook within two minutes. Confirm in the notebook to start recording. You still lasso the written expression to calculate it. Updates, rollback, app restart and erasing learned samples are available directly in Settings. The original lasso controls remain available.
 

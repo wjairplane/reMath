@@ -8,9 +8,9 @@
 
 **Experimental · reMarkable 2 only · Firmware 3.29.x · Portrait at normal zoom**
 
-**[Download Windows Online Setup (x64 ZIP)](https://github.com/wjairplane/reMath/releases/download/v4.4.0/reMath-Online-Setup-x64.zip)** · [Release notes](https://github.com/wjairplane/reMath/releases/tag/v4.4.0) · [SHA-256 checksum](https://github.com/wjairplane/reMath/releases/download/v4.4.0/reMath-Online-Setup-x64.sha256)
+**[Download Windows Online Setup (x64 ZIP)](https://github.com/wjairplane/reMath/releases/download/v4.5.0/reMath-Online-Setup-x64.zip)** · [Android APK](https://github.com/wjairplane/reMath/releases/download/v4.5.0/reMath-Setup-4.5.0.apk) · [Release notes](https://github.com/wjairplane/reMath/releases/tag/v4.5.0) · [SHA-256 checksums](https://github.com/wjairplane/reMath/releases/download/v4.5.0/SHA256SUMS.txt)
 
-**4.4.0 prerelease** adds **Settings → reMath** and fixes the stray outline on recording prompts. To enable Settings, run the Windows installer above once and choose **Install latest**, even if an older updater already shows 4.4.0. This resets the rollback backup. Sync first, then restart the notebook UI after installation. [Setup guide](windows/README.md)
+**4.5.0 prerelease** adds **Quick Settings → Start Watch Mode**. Use the new Windows installer or [Android companion](android/README.md) once to add the shortcut. Older tablet updaters can show 4.5.0 without adding it. Sync first. Reinstallation resets the rollback backup. [Watch Mode guide](docs/usage.md#quick-settings-shortcut)
 
 Online Setup downloads the latest experimental reMath build from the tablet update feed. Keep the installer for future compatible updates. Your PC needs internet access, but your tablet can stay offline.
 
@@ -31,7 +31,7 @@ On Windows, extract the ZIP and run **reMath-Setup.exe**. This portable prerelea
 | Starting point | Instructions |
 | --- | --- |
 | Stock reMarkable 2 | In Windows Setup, choose **Check device → Install dependencies → Install latest → Start XOVI** over USB or Wi-Fi. |
-| XOVI and command executor already configured | [Build the Android companion](android/README.md) for Wi-Fi setup or use the [manual SSH instructions](docs/development.md#manual-installation-over-ssh). |
+| XOVI and command executor already configured | [Use the Android companion](android/README.md) for Wi-Fi setup or use the [manual SSH instructions](docs/development.md#manual-installation-over-ssh). |
 | reMath 4.1.1 or later with the updater | Stop recording and lasso a mark. Choose **Math → Calculate → Updates → Check updates**. [Update and rollback guide](docs/usage.md#tablet-updates) |
 
 ## Your first calculation

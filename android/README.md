@@ -1,6 +1,6 @@
 # reMath Setup for Android
 
-For ARM64 phones on Android 8 or newer and a reMarkable 2 running 3.29.x with XOVI, the command executor and a matching firmware table. This companion installs the bundled 4.4.0 update. It cannot bootstrap missing dependencies.
+For ARM64 phones on Android 8 or newer and a reMarkable 2 running 3.29.x with XOVI, the command executor and a matching firmware table. This companion installs the bundled 4.5.0 update. It cannot bootstrap missing dependencies.
 
 Connect both devices to the same trusted Wi-Fi. Open Help → Copyrights and licenses on the tablet to find the Wi-Fi IPv4 address and SSH password. Enter them in Setup and tap Check device. Verify the SHA256 fingerprint against your trusted record before accepting. Host trust lasts only for the current activity. The app pipes credentials to its packaged SSH process and does not save them to disk.
 
