@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 out="$PWD/build/mobile"
-apk="$PWD/build/reMath-Setup-4.2.3.apk"
+apk="$PWD/build/reMath-Setup-4.3.0.apk"
 tools="${TOOLS:?Android Build Tools 35 path}"
 jar="${JAR:?Android 35 android.jar path}"
 : "${STORE:?Private signing keystore path}" "${STOREPASS:?Keystore password}"

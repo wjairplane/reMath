@@ -63,6 +63,22 @@ for expr,slant,pitch in [("12*34",0,60),("(5+3)*2",0,60),("8÷2",0,60),
     for cmd in [["build/host"]]+([[os.environ["QEMU_ARM"],"build/pen"]] if os.getenv("QEMU_ARM") else []):
         text=sp.check_output(cmd+["--replay"]+args,input=data,text=True).strip()
         assert text==expr.replace("÷","/"),(expr,text)
+# Independently position raised digits. Lower, small digits must stay on the baseline.
+for expr,expected in [("2³","2^3"),("2⁻³","2^-3"),("2-3","2-3"),("3²+4²","3^2+4^2"),("2¹⁰","2^10"),
+                      ("(2+3)²","(2+3)^2"),("2s+4","23+4"),("2³4","2^3?")]:
+    lines=[]
+    x=300
+    for c in expr:
+        small=c in "¹⁰²³s⁻"
+        top=480 if c=="s" else 426 if small else 450
+        label=c.translate(str.maketrans("¹⁰²³s⁻","10233-"))
+        scale=0.5 if small else 1
+        lines.extend([[(x+round(a*scale),top+round(b*scale)) for a,b in line] for line in chars[label]])
+        x+=32 if small else 52
+    data="".join("%d %d %d\n"%e for e in events_for(lines))
+    for cmd in [["build/host"]]+([[os.environ["QEMU_ARM"],"build/pen"]] if os.getenv("QEMU_ARM") else []):
+        text=sp.check_output(cmd+["--replay","300","426",str(x-300),"84",str(len(lines))],input=data,text=True).strip()
+        assert text==expected,(expr,text)
 # A two-item selection previously truncated 2+3 to the final two contacts, "13".
 events, args = sample("2+3")
 data = "".join("%d %d %d\n" % e for e in events)

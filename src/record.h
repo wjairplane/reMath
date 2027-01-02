@@ -54,7 +54,7 @@ static int request_ink(Request q, int review) {
         fprintf(stderr, "%d,%d,%d\n", q.count, answer.enclosed, answer.groups);
         puts(answer.text);
         if (review && answer.groups > 0 && answer.groups <= 24) {
-            for (int i = 0; i < answer.groups; i++) {
+            for (int i = 0; i < 24 && answer.text[i]; i++) {
                 if (memchr(answer.samples[i], 1, sizeof(Mask)))
                     for (size_t j = 0; j < sizeof(Mask); j++)
                         putchar('0' + answer.samples[i][j]);

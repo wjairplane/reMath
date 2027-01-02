@@ -244,7 +244,7 @@ Item {
     property var strokeStats: []
     readonly property bool countMismatch: strokeStats.length === 3 && Number(strokeStats[0]) > 0 &&
                                           strokeStats[0] !== strokeStats[1]
-    readonly property bool missingOperator: !!expression && !/[0-9)][+*\/-]/.test(expression)
+    readonly property bool missingOperator: !!expression && !/[0-9)][+*^\/-]/.test(expression)
     readonly property string answer: missingOperator ? "" : calculate(expression)
 
     // Bounded recursive descent. No execution of input as JavaScript.
@@ -253,7 +253,6 @@ Item {
         var i = 0
         function atom() {
             var c = s.charAt(i)
-            if (c === "-") { i++; return -atom() }
             if (c === "(") {
                 i++
                 var a = sum()
@@ -269,11 +268,24 @@ Item {
             if (start === i || i-start > 10) return NaN
             return Number(s.slice(start,i))
         }
+        // Powers bind more tightly than unary minus and associate to the right.
+        function power() {
+            if (s.charAt(i) === "-") { i++; return -power() }
+            var base = atom()
+            if (s.charAt(i) !== "^") return base
+            i++
+            var exponent = power()
+            if (!isFinite(base) || !isFinite(exponent) || exponent !== Math.floor(exponent) ||
+                Math.abs(exponent) > 32 || (base === 0 && exponent <= 0)) return NaN
+            var value = Math.pow(base, exponent)
+            if (!isFinite(value) || Math.abs(value) > 1e12 || (value === 0 && base !== 0)) return NaN
+            return value
+        }
         function product() {
-            var x = atom()
+            var x = power()
             while (s.charAt(i) === "*" || s.charAt(i) === "/") {
                 var op = s.charAt(i++)
-                var y = atom()
+                var y = power()
                 if (op === "/" && y === 0) return NaN
                 x = op === "*" ? x*y : x/y
                 if (Math.abs(x) > 1e12) return NaN
@@ -333,6 +345,14 @@ Item {
         if (k === "Done") {
             selectedChar = expression.indexOf("?")
             if (selectedChar < 0 && answer) editing = false
+            return
+        }
+        if (k === "^" && selectedChar > 0 && /[0-9]/.test(expression.charAt(selectedChar)) &&
+                /[0-9)]/.test(expression.charAt(selectedChar-1))) {
+            if (expression.length >= 24) return
+            expression = expression.slice(0,selectedChar) + "^" + expression.slice(selectedChar)
+            samples = []
+            selectedChar = expression.indexOf("?")
             return
         }
         if (k === "Clear" || k === "⌫" || selectedChar < 0) samples = []
@@ -512,7 +532,7 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     font.pixelSize: 25
-                    text: job.editing ? (job.selectedChar >= 0 ? "Choose a replacement or ⌫" : "Tap a character to replace it, or type to add") :
+                    text: job.editing ? (job.selectedChar >= 0 ? "Replace, delete, or insert ^ before a digit" : "Tap a character to replace it, or type to add") :
                           !job.answer ? "Edit the expression" :
                           !job.ready ? "Select Ballpoint in the toolbar" :
                           "Write " + job.answer + " only if the box is empty"
@@ -566,7 +586,7 @@ Item {
             width: parent.width/2
             height: 80
             border.width: 1
-            Text { anchors.centerIn: parent; text: "reMath 4.2.3 · Updates"; font.pixelSize: 24 }
+            Text { anchors.centerIn: parent; text: "reMath 4.3.0 · Updates"; font.pixelSize: 24 }
             MouseArea { anchors.fill: parent; onClicked: { job.updateState = "menu"; expiry.restart() } }
         }
         Rectangle {
@@ -589,7 +609,7 @@ Item {
                       job.updateState === "confirmRestart" ? "Restart notebook app now? Save and sync first." :
                       job.updateState === "confirmRestore" ? "Restore the previous reMath files?" :
                       job.updateState === "error" ? "Failed · Check Wi-Fi, clock or backup availability" :
-                      "reMath 4.2.3 · Wi-Fi required to check GitHub"
+                      "reMath 4.3.0 · Wi-Fi required to check GitHub"
             }
             Text { x: 760; y: 12; text: "×"; font.pixelSize: 40; visible: !job.updating }
             MouseArea {
@@ -694,7 +714,7 @@ Item {
             columns: 5
             visible: job.editing
             Repeater {
-                model: ["7","8","9","/","⌫","4","5","6","*","(","1","2","3","-",")","0",".","Clear","+","Done"]
+                model: ["7","8","9","/","⌫","4","5","6","*","(","1","2","3","-",")","0",".","Clear","+","^"]
                 Rectangle {
                     width: 160
                     height: 68
@@ -702,7 +722,7 @@ Item {
                     color: key.pressed ? "black" : "white"
                     Text {
                         anchors.centerIn: parent
-                        text: modelData === "*" ? "×" : modelData === "/" ? "÷" : modelData
+                        text: modelData === "*" ? "×" : modelData === "/" ? "÷" : modelData === "^" ? "x^y" : modelData
                         font.pixelSize: 28
                         color: key.pressed ? "white" : "black"
                     }

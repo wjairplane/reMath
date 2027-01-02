@@ -1,5 +1,13 @@
 # Using reMath
 
+## Handwritten powers
+
+Starting in 4.3.0, try `3² + 4²` on a scratch page. Write each exponent about half the height of its base, clearly above it and a little to the right. Leave a gap. The review should read `3^2+4^2` and show 25. A raised minus should sit above the top of the base. Always verify the transcription, especially negative signs and adjacent digits.
+
+If `2³` appears as `23`, select the 3 in Edit and tap **x^y** to insert the power sign. If a normal digit was mistakenly raised, select the extra caret and tap backspace. Use **Done** above the keypad to return to review.
+
+The calculator accepts integer exponents from −32 through 32, subject to the existing output and rounding limits. Powers associate to the right and bind before unary minus. For example, `-2^2` gives −4 and `(-2)^2` gives 4. Zero raised to zero or a negative exponent is rejected. Handwriting support covers raised digits and a leading raised minus, with no nested handwriting layout.
+
 ## Repeated calculations
 
 After installing and restarting the UI, use a disposable portrait page at normal zoom. Skip Windows Record math. Lasso a starter mark and use a finger to tap **Math → Calculate → Math mode… → Start up to 5 min** with the pen away. Only new writing is captured. Wait for **Math recording**.

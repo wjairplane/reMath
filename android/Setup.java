@@ -84,10 +84,10 @@ public class Setup extends Activity {
         button("Check device", "Check device", null);
         status = text("Ready to connect. Credentials stay in memory.", 16, 14);
         status.setTextIsSelectable(true);
-        text("Install  •  4.2.3", 20, 22).setTypeface(Typeface.DEFAULT_BOLD);
+        text("Install  •  4.3.0", 20, 22).setTypeface(Typeface.DEFAULT_BOLD);
         text("Close notebooks and finish syncing first. Keep Setup open until it finishes.", 15, 6);
         button("Install reMath + tablet updater", "Install",
-            "Install or replace reMath 4.2.3 on this tablet? This resets its update backup and can enable the XOVI command executor. Only proceed if you trust all installed mods.");
+            "Install or replace reMath 4.3.0 on this tablet? This resets its update backup and can enable the XOVI command executor. Only proceed if you trust all installed mods.");
         button("Restart UI", "Restart UI", "Restart the notebook app now? Save and sync first.");
         button("Start XOVI", "Start XOVI", "Use this if XOVI is off. This will restart the notebook app. Save and sync first.");
         text("Use Restart UI if the Math button is already visible. Otherwise choose Start XOVI.", 15, 14);

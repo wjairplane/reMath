@@ -163,7 +163,10 @@ for portrait in [False, True]:
         QTest.qWait(600)
         assert job.property("authorized")
         assert job.property("expression")=="2+3" and job.property("answer")=="5"
-        for expression,answer in [("4*5","20"),("9-6","3"),("8/2","4"),("10+7","17"),
+        for expression,answer in [("2^3","8"),("3^2+4^2","25"),("2^10","1024"),
+                ("-2^2","-4"),("(-2)^2","4"),("2^-3","0.125"),("2^3^2","512"),
+                ("(2+3)^2","25"),("2*3^2","18"),("0^0",""),("2^",""),("0^-2",""),
+                ("9^0.5",""),("1^33",""),("2^^3",""),("2^32",""),("4*5","20"),("9-6","3"),("8/2","4"),("10+7","17"),
                 ("1.5+2","3.5"),("3-12","-9"),("1/3","0.3333"),("2+3*4","14"),
                 ("(2+3)*4","20"),("-2*-5","10"),("1/0",""),("5+",""),("()",""),
                 ("2?3",""),("99999999+1",""),("1/1000000","")]:
@@ -173,6 +176,10 @@ for portrait in [False, True]:
         assert job.property("waiting")
         job.setProperty("editing",True)
         from PySide6.QtCore import Q_ARG
+        job.setProperty("expression","23")
+        QMetaObject.invokeMethod(job,"selectChar",Q_ARG("QVariant",1))
+        QMetaObject.invokeMethod(job,"keyPress",Q_ARG("QVariant","^"))
+        assert job.property("expression")=="2^3" and job.property("answer")=="8"
         job.setProperty("expression","13")
         assert job.property("missingOperator") and not job.property("answer")
         QMetaObject.invokeMethod(job,"keyPress",Q_ARG("QVariant","Done"))

@@ -10,6 +10,8 @@
 
 **[Download Windows Setup 4.2.3 (x64 ZIP, 6.4 MB)](https://github.com/wjairplane/reMath/releases/download/v4.2.3/reMath-4.2.3-Windows-x64.zip)** · [Release notes](https://github.com/wjairplane/reMath/releases/tag/v4.2.3) · [SHA-256 checksum](https://github.com/wjairplane/reMath/releases/download/v4.2.3/SHA256SUMS.txt)
 
+**Tablet update 4.3.0** adds experimental [handwritten powers](docs/usage.md#handwritten-powers). Windows Setup above installs 4.2.3. Use the tablet updater for 4.3.0.
+
 This unofficial [XOVI](https://github.com/asivery/xovi) mod runs inside the notebook app, xochitl. It recognizes newly recorded strokes only. It cannot calculate from old notebook ink or printed PDF text.
 
 ## Before you install
@@ -44,7 +46,7 @@ For several calculations, choose **Math mode** at step 1. Each round has a 60-se
 | Notebook integration | Repeated calculations, editable output, both erasers and undo/redo have been tested on an rM2. Ballpoint selection and write confirmation are manual. |
 | Still experimental | Recognition accuracy, calibration on physical hardware, placement near other ink and behavior across layers, export and sync. |
 
-The next priorities are more reliable recognition and placement. Stacked fractions, powers, algebra and graphing are future work.
+The next priorities are more reliable recognition and placement. Stacked fractions, algebra and graphing are future work.
 
 ## Help improve reMath
 

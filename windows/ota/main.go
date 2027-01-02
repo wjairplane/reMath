@@ -19,7 +19,7 @@ import (
 	"github.com/wjairplane/reMath/windows/patch"
 )
 
-const baseline = 40203
+const baseline = 40300
 const feed = "https://raw.githubusercontent.com/wjairplane/reMath/main/releases/rm2-329.json"
 
 type packageData struct {

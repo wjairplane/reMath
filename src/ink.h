@@ -498,6 +498,8 @@ static void recognize(Ink *ink, int x, int y, int w, int h, Reading *reading) {
         picked[n++] = s;
     }
     reading->enclosed = n;
+    int baseTop = 0, baseBottom = 0, previousRight = 0;
+    int exponent = 0;
     qsort(picked, n, sizeof *picked, by_x);
     for (int i = 0; i < n;) {
         if (k == 24) {
@@ -509,6 +511,9 @@ static void recognize(Ink *ink, int x, int y, int w, int h, Reading *reading) {
             // Slightly overlapping tall strokes commonly belong to adjacent
             // digits. Keep crossing bars and short secondary strokes together.
             Line *next = picked[j];
+            // A raised digit can overlap the base slightly in x.
+            if (next->b < t && next->l > (l + r) / 2 && b - t >= h / 2)
+                break;
             if (r - l > 3 && next->r - next->l > 3 &&
                 (r - next->l) * 4 < imin(r - l, next->r - next->l))
                 break;
@@ -517,11 +522,42 @@ static void recognize(Ink *ink, int x, int y, int w, int h, Reading *reading) {
             b = imax(b, picked[j]->b);
             j++;
         }
-        result[k] = symbol(picked + i, j - i, l, t, r, b, h, reading->samples[k]);
-        k++;
+        int size = baseBottom - baseTop;
+        int raised = size > 0 && l - previousRight <= size && (b - t) * 4 >= size &&
+                     (b - t) * 10 <= 9 * size && (baseBottom - b) * 2 >= size &&
+                     t < baseTop + size / 6;
+        Mask sample = {0};
+        char c = symbol(picked + i, j - i, l, t, r, b, h, sample);
+        if (raised && c == '|')
+            c = '1';
+        int digit = c >= '0' && c <= '9';
+        // A superscript minus is short, so use its position above the base.
+        int raisedMinus = !exponent && size > 0 && c == '-' && b < baseTop &&
+                          l - previousRight <= size;
+        if ((raised && (digit || c == '?')) || raisedMinus) {
+            if (!exponent) {
+                if (k >= 23) {
+                    result[0] = 0;
+                    reading->groups = 0;
+                    return;
+                }
+                result[k++] = '^'; // Leave a blank training slot for the inferred operator.
+            }
+            exponent = 1;
+        } else {
+            // Do not silently concatenate a baseline digit to an exponent.
+            if (exponent && (digit || c == '.'))
+                c = '?';
+            exponent = 0;
+            baseTop = t;
+            baseBottom = ((c >= '0' && c <= '9') || c == ')' || c == '|') ? b : t;
+        }
+        previousRight = r;
+        reading->groups++;
+        memcpy(reading->samples[k], sample, sizeof sample);
+        result[k++] = c;
         i = j;
     }
-    reading->groups = k;
     result[k] = 0;
     for (int i = 0; i < k; i++)
         if (result[i] == '|') {
