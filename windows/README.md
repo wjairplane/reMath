@@ -1,5 +1,9 @@
 # reMath Setup for Windows x64
 
+[Download Windows Setup 4.2.3](https://github.com/wjairplane/reMath/releases/download/v4.2.3/reMath-4.2.3-Windows-x64.zip) · [SHA-256 checksum](https://github.com/wjairplane/reMath/releases/download/v4.2.3/SHA256SUMS.txt)
+
+In PowerShell, run `Get-FileHash .\reMath-4.2.3-Windows-x64.zip -Algorithm SHA256` in the download folder. Compare the full hash with the checksum before extracting the ZIP.
+
 This portable, unsigned utility installs the experimental reMath arithmetic trial on a reMarkable 2 with firmware 3.29.x. It needs no Windows administrator privileges, Python or WSL to run. Extract the ZIP and open reMath-Setup.exe. Only run builds from sources you trust.
 
 1. Back up your tablet, let sync finish and close notebooks. Use USB or trusted local Wi-Fi. The USB IP is usually 10.11.99.1. Find your tablet SSH password in Settings under Help, About or Copyrights and licenses. Your account password will not work.
