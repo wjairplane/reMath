@@ -15,13 +15,13 @@ This portable, unsigned utility installs the experimental reMath arithmetic tria
 
 ## Updating the writer
 
-If reMath is installed, close notebooks, click Install and approve the in-place menu, control script and pen helper update. Use Restart UI if XOVI is active. Start recording before each new expression. Old ink is unavailable. The recognizer is experimental and only supports spaced single-line digits, decimal points and simple arithmetic. Division uses a slash. Results are rounded to four decimals and must fit eight characters. Writer logs shows recent reMath journal messages, including helper errors and cancellations. Exit -2 means the process ended abnormally. Exit 0 alone does not confirm that ink was saved.
+If reMath is installed, close notebooks, click Install and approve the in-place menu, control script and pen helper update. Use Restart UI if XOVI is active. Start recording before each new expression. Old ink is unavailable. The recognizer is experimental and only supports spaced single-line digits, decimal points and simple arithmetic. Division accepts / or ÷. Results are rounded to four decimals and must fit eight characters. Writer logs shows recent reMath journal messages, including helper errors and cancellations. Exit -2 means the process ended abnormally. Exit 0 alone does not confirm that ink was saved.
 
 ## Requirements and recovery
 
 Uninstall removes reMath and leaves the shared XOVI installation available. No persistent boot service is added. The installer can rebuild a stale table but does not replace an incomplete or incompatible XOVI installation. If the tablet UI fails, try Stock UI or reboot. If setup reports an existing hashtab.remath-backup after a disconnection, preserve it for recovery. If SSH fails, check network access, the root SSH password and the tablet's awake state.
 
-Keep a working SSH recovery path. If the UI fails to start, use Uninstall, then Restart UI. For manual recovery see the project README. A successful install does not verify the real selection menu or handwriting behavior. The Windows window and physical device flow require hardware testing.
+Keep a working SSH recovery path. If the UI fails to start, use Uninstall, then Restart UI. For manual recovery see docs/development.md in the repository. A successful install does not verify the real selection menu or handwriting behavior. The Windows window and physical device flow require hardware testing.
 
 ## Building from source
 

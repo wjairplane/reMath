@@ -1,0 +1,23 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 270" role="img" aria-labelledby="title">
+<title id="title">Lasso six times seven, review the transcription and write forty-two in editable strokes</title>
+<defs>
+<pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1.2" fill="#dadbd3"/></pattern>
+<g id="sum" stroke="#1d2525" stroke-width="4" stroke-linecap="round" fill="none">
+<path d="M34 0 Q5 16 4 44 C3 72 39 66 37 44 Q34 22 5 38 M60 16 L85 44 M85 15 L59 45 M109 4 Q128 2 149 3 L122 62"/>
+</g>
+</defs>
+<rect width="1050" height="270" rx="18" fill="#faf9f4"/>
+<rect width="1050" height="270" rx="18" fill="url(#dots)"/>
+<path d="M350 23V247M700 23V247" stroke="#ced2cc"/>
+<g font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="22" fill="#176052" text-anchor="middle">
+<text x="175" y="48">1  ·  Lasso</text><text x="525" y="48">2  ·  Review</text><text x="875" y="48">3  ·  Write</text>
+</g>
+<use xlink:href="#sum" x="100" y="120"/>
+<path d="M91 111 C150 70 302 96 285 166 S38 229 65 140 Q71 112 119 103" fill="none" stroke="#176052" stroke-width="2.5" stroke-dasharray="8 6"/>
+<use xlink:href="#sum" x="800" y="85"/>
+<g transform="translate(800 170) scale(.76) translate(-642 -890)"><polyline points="680,890 678,893 676,896 674,899 672,902 670,905 668,908 666,911 664,914 662,917 660,920 658,923 656,926 654,929 652,932 650,935 648,938 646,941 644,944 642,947 646,947 651,947 656,947 661,947 665,947 670,947 675,947 680,947 684,947 689,947 694,947 699,947" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/><polyline points="685,890 685,895 685,900 685,905 685,910 685,915 685,920 685,925 685,930 685,935 685,940 685,945 685,950 685,955 685,960 685,965 685,970 685,975 685,980" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/><polyline points="712,909 713,907 715,904 716,902 718,899 720,896 723,895 726,893 729,892 733,890 737,890 741,891 745,892 750,893 752,895 754,898 756,901 759,904 759,907 759,911 759,915 758,919 757,921 755,924 753,927 751,930 749,933 747,935 745,938 743,940 740,943 738,946 736,948 733,951 731,954 729,956 727,959 724,962 722,964 720,967 717,970 715,972 713,975 710,978 714,978 719,978 724,978 729,978 734,978 739,978 744,978 749,978 754,978 759,978 764,978" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/></g>
+<rect x="396" y="96" width="258" height="115" rx="9" fill="#fff" stroke="#1d2525" stroke-width="2"/>
+<path d="M396 156H654 M479 156V211" stroke="#1d2525" stroke-width="2"/>
+<g font-family="DejaVu Sans, sans-serif" text-anchor="middle" fill="#1d2525">
+<text x="525" y="136" font-size="29">6 * 7 ≈ 42</text><text x="438" y="191" font-size="20">Edit</text><text x="566" y="191" font-size="20">Write 42</text>
+</g></svg>

@@ -1,8 +1,8 @@
-# Milestone 3 engineering notes
+# How reMath works
 
 ## Capturing a new expression
 
-After explicit authorization, the helper opens the existing digitizer read-only, without grabbing it. A forked reader polls that file and a mode-restricted Unix socket for at most 60 seconds. It retains at most 64 contact trajectories with up to 384 points each in RAM. No ink file is created. One recognition request or Stop ends the reader. The writer refuses to launch while the socket exists. Recording ends before generated pen events. If the process exits prematurely, start a new session.
+After explicit authorization, the helper opens the existing digitizer read-only, without grabbing it. A forked reader polls that file and a mode-restricted Unix socket for at most 60 seconds. It retains at most 64 contact trajectories with up to 384 points each in RAM. Raw trajectories stay in memory. Explicitly saved samples are stored as normalized shapes. One recognition request or Stop ends the reader. The writer refuses to launch while the socket exists. Recording ends before generated pen events. If the process exits prematurely, start a new session.
 
 The menu snapshots the current selection bounds and item count. The reader maps sensor values back to nominal portrait coordinates, filters for recent strokes in the box with a 20-pixel tolerance, and attempts to discard the enclosing lasso. These are spatial heuristics, not an exact native stroke export. Overlapping x intervals group strokes into symbols, allowing shallow overlaps between adjacent characters. Five horizontal shear settings compensate for slant. A 21 × 21 normalized mask is compared with hand-authored vector references using symmetric nearest-point squared distance. Thin strokes, decimal dots and plus signs use aspect rules. The best score per label is compared with the next distinct label. High distances, small margins and ambiguous slashes between digits can yield a question mark. These thresholds are heuristic. The on-device keypad supports replacing individual symbols and blocks unresolved question marks.
 
