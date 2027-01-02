@@ -1,8 +1,10 @@
 # reMath Setup for Windows x64
 
-[Download Windows Setup 4.2.3](https://github.com/wjairplane/reMath/releases/download/v4.2.3/reMath-4.2.3-Windows-x64.zip) · [SHA-256 checksum](https://github.com/wjairplane/reMath/releases/download/v4.2.3/SHA256SUMS.txt)
+**Online Setup** downloads the current experimental version from the same GitHub feed as the tablet updater. Click **Check latest** without connecting your tablet to see the available version. **Install latest** downloads a fresh copy, verifies its SHA-256 digest and ARM format, and shows the version for confirmation. The PC needs internet access. The tablet can stay offline. The feed can be newer than the last GitHub Release.
 
-In PowerShell, run `Get-FileHash .\reMath-4.2.3-Windows-x64.zip -Algorithm SHA256` in the download folder. Compare the full hash with the checksum before extracting the ZIP.
+This installer trusts the reMath repository on GitHub over HTTPS. The checksum detects corruption but does not independently verify the publisher. Device checks, stopping recording, restarting and uninstalling do not require the feed.
+
+The [older 4.2.3 installer](https://github.com/wjairplane/reMath/releases/tag/v4.2.3) includes a fixed copy of reMath and uses **Install** instead of **Install latest**.
 
 This portable, unsigned utility installs the experimental reMath arithmetic trial on a reMarkable 2 with firmware 3.29.x. It needs no Windows administrator privileges, Python or WSL to run. Extract the ZIP and open reMath-Setup.exe. Only run builds from sources you trust.
 
@@ -11,7 +13,7 @@ This portable, unsigned utility installs the experimental reMath arithmetic tria
 3. On a stock tablet click **Install dependencies**. The PC needs internet access to fetch [XOVI ARM32 v19](https://github.com/asivery/rm-xovi-extensions/releases/tag/v19-23052026) directly from GitHub. Setup verifies the pinned SHA-256 before transfer. The tablet itself can remain offline. No AppLoad is required. An existing XOVI folder is never replaced.
    If XOVI and AppLoad already exist but qt-command-executor is absent, **Install dependencies** offers to extract only that module into the inactive-extensions folder. It preserves AppLoad and the resource rebuilder. A valid firmware table is reused. Check device should then report “executor inactive”. This means the module is ready for activation during Install.
 4. The official table builder stops xochitl temporarily. Leave USB connected, unlock the tablet if prompted and allow up to four minutes. If it fails, check the display and use Check device before retrying. Setup attempts to restart xochitl on failure.
-5. Click **Install** to prepare reMath from the device table. Approve enabling the bundled qt-command-executor only if you trust all your QML mods. It lets them run commands as root.
+5. Click **Install latest** to prepare reMath from the device table. Approve enabling the bundled qt-command-executor only if you trust all your QML mods. It lets them run commands as root.
 6. Click **Start XOVI**. Wait for the tablet home screen. The app checks that xochitl loaded XOVI. After a reboot, use Start XOVI again. Restart UI alone cannot activate XOVI from stock. Stock UI or a reboot disables XOVI without deleting files.
 7. Open a disposable portrait notebook at normal zoom. With your stylus away, click **Record math** and confirm. For up to 60 seconds reMath reads all pen contacts on the tablet in memory. Do not enter private information. Stop cancels the pending recording and write permission. Closing the Windows app does not cancel the tablet timer.
 8. Write a fresh, spaced-out 2 + 3. Keep the page still. Lasso the expression and tap Math → Calculate with a finger. Check the transcription and result. Tap Edit to fix any mistakes, then Done. Choose Ballpoint manually and tap Write 5 only if the outline is empty. Keep the stylus away. The panel expires after 45 seconds. The original 60-second write permit still applies. To start another session without Windows, lasso a sample when no permit is active and use Math → Calculate → Record next expression.
@@ -19,7 +21,7 @@ This portable, unsigned utility installs the experimental reMath arithmetic tria
 
 ## Updating the writer
 
-If reMath is installed, close notebooks, click Install and approve the in-place menu, control script and pen helper update. Use Restart UI if XOVI is active. Start recording before each new expression. Old ink is unavailable. The recognizer is experimental and only supports spaced single-line digits, decimal points and simple arithmetic. Division accepts / or ÷. Results are rounded to four decimals and must fit eight characters. Writer logs shows recent reMath journal messages, including helper errors and cancellations. Exit -2 means the process ended abnormally. Exit 0 alone does not confirm that ink was saved.
+If reMath is installed, close notebooks, click Install latest and approve the in-place menu, control script and pen helper update. Use Restart UI if XOVI is active. Start recording before each new expression. Old ink is unavailable. The recognizer is experimental and only supports spaced single-line digits, decimal points and simple arithmetic. Division accepts / or ÷. Results are rounded to four decimals and must fit eight characters. Writer logs shows recent reMath journal messages, including helper errors and cancellations. Exit -2 means the process ended abnormally. Exit 0 alone does not confirm that ink was saved.
 
 ## Requirements and recovery
 
@@ -29,7 +31,7 @@ Keep a working SSH recovery path. If the UI fails to start, use Uninstall, then 
 
 ## Building from source
 
-On Linux or WSL with Go 1.25.7, Python 3 and Zig 0.13.0, run ./build.sh from the repository root for the ARM binary, then ./windows/build.sh. The second script runs local deployment tests and builds the executable and ZIP in build/. Source files and tablet scripts should use LF endings.
+On Linux or WSL with Go 1.25.7 and Python 3, run ./windows/build.sh from the repository root. No prior ARM app build is needed. The script runs local deployment tests and builds the executable and ZIP in build/. Source files and tablet scripts should use LF endings.
 
 To test stock provisioning with the official archive, set XOVI_TEST_ARCHIVE to its local path before running the Windows build script. The test substitutes a simulated tablet UI and firmware table.
 

@@ -3,10 +3,14 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/wjairplane/reMath/windows/release"
 )
 
 func fixture() []byte {
@@ -60,8 +64,15 @@ func TestDevice(t *testing.T) {
 		if active {
 			put(mod, []byte("AsyncCommandExecutor"))
 		}
-		original := control
-		control = []byte(rewrite.Replace(string(original)))
+		raw, err := os.ReadFile("../releases/rm2-329.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		pkg, err := release.Decode(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pkg.Control = []byte(rewrite.Replace(string(pkg.Control)))
 		run := func(cmd string, data []byte) ([]byte, error) {
 			c := exec.Command("sh", "-c", rewrite.Replace(cmd))
 			c.Stdin = bytes.NewReader(data)
@@ -71,19 +82,93 @@ func TestDevice(t *testing.T) {
 			}
 			return b, e
 		}
-		for _, action := range []string{"Check device", "Install", "Install", "Uninstall"} {
-			_, e := perform(action, run, func(string) bool { return true })
+		for step, action := range []string{"Check device", "Install latest", "Install latest", "Uninstall"} {
+			if step == 2 {
+				// Simulate a later feed while keeping the very same installer.
+				pkg.Revision++
+				pkg.Worker += "\n// future version"
+			}
+			_, e := performWith(action, run, func(prompt string) bool {
+				if action == "Install latest" && !strings.Contains(prompt, release.Version(pkg.Revision)) {
+					t.Fatal(prompt)
+				}
+				return true
+			}, func() (release.Package, error) {
+				if action != "Install latest" {
+					t.Fatal("unexpected network dependency")
+				}
+				return pkg, nil
+			})
 			if e != nil {
 				t.Fatal(e)
 			}
+			if action == "Install latest" {
+				rev, e := installedRevision(run)
+				if e != nil || rev != pkg.Revision {
+					t.Fatal("revision", rev, e)
+				}
+				qmd, e := os.ReadFile(dir + "/xovi/exthome/qt-resource-rebuilder/remath.qmd")
+				if e != nil || bytes.Contains(qmd, []byte("future version")) != (step == 2) {
+					t.Fatal("unexpected QML")
+				}
+			}
 			_, e = os.Stat(dir + "/" + mod)
-			if (e == nil) != (active || action == "Install") {
+			if (e == nil) != (active || action == "Install latest") {
 				t.Fatal("executor state", action, active)
 			}
 		}
-		control = original
 		if _, e := os.Stat(dir + "/remath"); !os.IsNotExist(e) {
 			t.Fatal("uninstall failed")
 		}
+	}
+}
+
+func TestNoDeploymentOnFailure(t *testing.T) {
+	for _, mode := range []string{"offline", "downgrade", "cancel", "invalid revision", "legacy"} {
+		t.Run(mode, func(t *testing.T) {
+			run := func(cmd string, data []byte) ([]byte, error) {
+				if data != nil {
+					t.Fatal("unexpected deployment")
+				}
+				switch {
+				case cmd == inspect:
+					return []byte("3.29.1.2 active installed"), nil
+				case cmd == "cat "+tablePath:
+					return fixture(), nil
+				case strings.Contains(cmd, "cat remath/revision"):
+					if mode == "legacy" {
+						return []byte("VERSION \"3.29.1.2\"\nreMath 9.0.0 · Updates"), nil
+					}
+					if mode == "invalid revision" {
+						return []byte("invalid"), nil
+					}
+					return []byte(strconv.Itoa(40300)), nil
+				default:
+					t.Fatal("unexpected command")
+					return nil, nil
+				}
+			}
+			msg, e := performWith("Install latest", run, func(string) bool {
+				if mode != "cancel" {
+					t.Fatal("unexpected prompt")
+				}
+				return false
+			}, func() (release.Package, error) {
+				if mode == "offline" {
+					return release.Package{}, errors.New("offline")
+				}
+				if mode == "downgrade" {
+					return release.Package{Revision: 40203}, nil
+				}
+				return release.Package{Revision: 40301}, nil
+			})
+			if mode == "cancel" {
+				if e != nil || msg != "Cancelled." {
+					t.Fatal(msg, e)
+				}
+			} else if e == nil {
+				t.Fatal("missing failure")
+			}
+		})
 	}
 }

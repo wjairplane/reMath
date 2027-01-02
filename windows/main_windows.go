@@ -1,10 +1,12 @@
 package main
 
 import (
-	"github.com/lxn/walk"
-	. "github.com/lxn/walk/declarative"
 	"net"
 	"strings"
+
+	"github.com/lxn/walk"
+	. "github.com/lxn/walk/declarative"
+	"github.com/wjairplane/reMath/windows/release"
 )
 
 func main() {
@@ -27,6 +29,20 @@ func main() {
 		if busy {
 			return
 		}
+		if action == "Check latest" {
+			busy = true
+			form.SetEnabled(false)
+			status.SetText("Checking the tablet update feed on GitHub…")
+			go func() {
+				pkg, err := release.Latest()
+				message := "Latest experimental reMath on the tablet feed: " + release.Version(pkg.Revision) + ".\r\nConnect the tablet and choose Install latest to continue."
+				if err != nil {
+					message = "Could not check GitHub. " + err.Error()
+				}
+				window.Synchronize(func() { busy = false; form.SetEnabled(true); status.SetText(message) })
+			}()
+			return
+		}
 		if net.ParseIP(ip) == nil || pw == "" {
 			status.SetText("Enter the tablet IP address and its SSH password.")
 			return
@@ -34,6 +50,9 @@ func main() {
 		busy = true
 		form.SetEnabled(false)
 		status.SetText("Connecting to " + ip + " ...")
+		if action == "Install latest" {
+			status.SetText("Checking the tablet and fetching the latest reMath package from GitHub…")
+		}
 		if action == "Install dependencies" {
 			status.SetText("Preparing XOVI. Keep connected and unlock the tablet when prompted. This can take several minutes.")
 		}
@@ -63,7 +82,7 @@ func main() {
 		return PushButton{Text: name, MinSize: Size{88, 34}, OnClicked: func() { start(name) }}
 	}
 	err := (MainWindow{
-		AssignTo: &window, Title: "reMath Setup — 4.3.0", MinSize: Size{690, 500},
+		AssignTo: &window, Title: "reMath Setup — Online", MinSize: Size{690, 500},
 		Font:   Font{Family: "Segoe UI", PointSize: 10},
 		Layout: VBox{Margins: Margins{24, 20, 24, 22}, Spacing: 12},
 		Children: []Widget{
@@ -76,14 +95,14 @@ func main() {
 				}},
 				Label{Text: "USB uses 10.11.99.1. For Wi-Fi, enter the tablet’s local IP."},
 				Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{
-					button("Check device"), button("Install dependencies"), button("Install"), button("Start XOVI"),
+					button("Check latest"), button("Check device"), button("Install dependencies"), button("Install latest"), button("Start XOVI"),
 				}},
 				Composite{Layout: HBox{MarginsZero: true, Spacing: 6}, Children: []Widget{
 					button("Record math"), button("Stop"), button("Writer logs"), button("Restart UI"), button("Stock UI"), button("Uninstall"),
 				}},
 			}},
 			TextEdit{AssignTo: &status, ReadOnly: true, VScroll: true, MinSize: Size{460, 98}, Text: "Connect your tablet and click Check device.\r\nThe password stays in memory only while this app is open."},
-			Label{Text: "Use a disposable notebook. Check that the outlined area is empty."},
+			Label{Text: "Install latest uses the experimental tablet feed on GitHub. The PC needs internet access."},
 		},
 	}).Create()
 	if err != nil {

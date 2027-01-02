@@ -2,12 +2,31 @@ package main
 
 import (
 	"bufio"
+	_ "embed"
 	"errors"
 	"fmt"
 	"net/netip"
 	"os"
 	"strings"
+
+	"github.com/wjairplane/reMath/windows/release"
 )
+
+//go:embed payload/pen
+var pen []byte
+
+//go:embed payload/control
+var control []byte
+
+//go:embed payload/menu.qmlpart
+var menu string
+
+//go:embed payload/Writer.qml
+var worker string
+
+func bundled() (release.Package, error) {
+	return release.Package{Revision: 40300, Pen: pen, Control: control, Menu: menu, Worker: worker}, nil
+}
 
 // One operation per process. Read secrets only from the app's private pipe.
 func dispatch() (string, error) {
@@ -45,14 +64,8 @@ func dispatch() (string, error) {
 	}
 	defer client.Close()
 	run := remote(client)
-	if action == "Install" {
-		_, err := run(device+`if [ -f remath/revision ] && [ "$(cat remath/revision)" != 40300 ]; then echo 'A different OTA version is installed. Use tablet Updates.' >&2; exit 1; fi`, nil)
-		if err != nil {
-			return "", err
-		}
-	}
 	// The activity confirms each change before launching this process.
-	msg, e := perform(action, run, func(string) bool { return true })
+	msg, e := performWith(action, run, func(string) bool { return true }, bundled)
 	if action == "Install" && e == nil {
 		msg = "Installed 4.3.0. Tap Restart UI if XOVI is active, otherwise Start XOVI."
 	}

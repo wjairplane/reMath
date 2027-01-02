@@ -10,7 +10,7 @@
 
 **[Download Windows Setup 4.2.3 (x64 ZIP, 6.4 MB)](https://github.com/wjairplane/reMath/releases/download/v4.2.3/reMath-4.2.3-Windows-x64.zip)** · [Release notes](https://github.com/wjairplane/reMath/releases/tag/v4.2.3) · [SHA-256 checksum](https://github.com/wjairplane/reMath/releases/download/v4.2.3/SHA256SUMS.txt)
 
-**Tablet update 4.3.0** adds experimental [handwritten powers](docs/usage.md#handwritten-powers). Windows Setup above installs 4.2.3. Use the tablet updater for 4.3.0.
+**Tablet update 4.3.0** adds experimental [handwritten powers](docs/usage.md#handwritten-powers). The published Windows ZIP above installs 4.2.3. Use the tablet updater for 4.3.0.
 
 This unofficial [XOVI](https://github.com/asivery/xovi) mod runs inside the notebook app, xochitl. It recognizes newly recorded strokes only. It cannot calculate from old notebook ink or printed PDF text.
 
@@ -21,6 +21,8 @@ This unofficial [XOVI](https://github.com/asivery/xovi) mod runs inside the note
 - **Keep private writing out of recording sessions.** The reader temporarily captures all pen contacts, including those outside the lasso. Calculation stays on the tablet. Saved handwriting samples persist locally. Notebook ink can still sync normally.
 
 ## Get started
+
+The [online Windows installer built from source](windows/README.md#building-from-source) has **Check latest** and **Install latest**. It fetches the current experimental tablet package at install time. The versioned 4.2.3 download above still uses its original **Install** button.
 
 On Windows, extract the ZIP and run **reMath-Setup.exe**. This portable prerelease is unsigned. Verify the checksum and read the [setup guide](windows/README.md) before connecting.
 

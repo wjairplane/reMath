@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"os"
 	"testing"
+
+	channel "github.com/wjairplane/reMath/windows/release"
 )
 
 func TestUpdate(t *testing.T) {
@@ -40,7 +42,7 @@ func TestUpdate(t *testing.T) {
 	write(h+"/control", []byte("old"))
 	write(q+"/remath.qmd", []byte("VERSION \"3.29.1.2\"\n"))
 	raw := read("../../releases/rm2-329.json")
-	release, e := decode(raw)
+	release, e := channel.Decode(raw)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -59,7 +61,7 @@ func TestUpdate(t *testing.T) {
 	encode := func(n int) []byte {
 		release.Revision = n
 		p, _ := json.Marshal(release)
-		b, _ := json.Marshal(envelope{fmt.Sprintf("%x", sha256.Sum256(p)), p})
+		b, _ := json.Marshal(channel.Envelope{Digest: fmt.Sprintf("%x", sha256.Sum256(p)), Payload: p})
 		return b
 	}
 	raw = encode(baseline)

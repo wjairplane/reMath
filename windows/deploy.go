@@ -6,28 +6,19 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
-	patcher "github.com/wjairplane/reMath/windows/patch"
-	"golang.org/x/crypto/ssh"
 	"net"
-
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
+
+	patcher "github.com/wjairplane/reMath/windows/patch"
+	"github.com/wjairplane/reMath/windows/release"
+	"golang.org/x/crypto/ssh"
 )
 
 //go:embed payload/update
 var update []byte
-
-//go:embed payload/pen
-var pen []byte
-
-//go:embed payload/control
-var control []byte
-
-//go:embed payload/menu.qmlpart
-var menu string
-
-//go:embed payload/Writer.qml
-var worker string
 
 const base = "/home/root/xovi"
 const tablePath = base + "/exthome/qt-resource-rebuilder/hashtab"
@@ -51,7 +42,7 @@ stage=$(mktemp -d /home/root/remath-setup.XXXXXX)
 added=no
 cleanup() {
  if [ "$added" = yes ] && cmp -s "$mod" "$inactive"; then rm -f "$mod"; fi
- rm -f "$stage/update" "$stage/pen" "$stage/control" "$stage/remath.qmd" "$stage/hashtab"
+ rm -f "$stage/revision" "$stage/update" "$stage/pen" "$stage/control" "$stage/remath.qmd" "$stage/hashtab"
  rmdir "$stage"
 }
 trap cleanup EXIT
@@ -63,6 +54,7 @@ if [ ! -e "$mod" ]; then
  added=yes
 fi
 (cd "$stage" && ./control install)
+mv "$stage/revision" remath/revision
 if [ "$added" = yes ]; then touch remath/.enabled-executor; fi
 added=no
 `
@@ -72,13 +64,13 @@ test -f remath/.installed || { echo 'No reMath installation found' >&2; exit 1; 
 `
 
 func patch(data []byte, version string) (string, error) {
-	return patcher.Build(data, version, menu, worker)
+	return patcher.Build(data, version, "", "")
 }
 
-func bundle(table []byte, qmd string) ([]byte, error) {
+func bundle(table []byte, qmd string, pkg release.Package) ([]byte, error) {
 	var buf bytes.Buffer
 	w := tar.NewWriter(&buf)
-	for name, data := range map[string][]byte{"update": update, "control": control, "pen": pen, "remath.qmd": []byte(qmd), "hashtab": table} {
+	for name, data := range map[string][]byte{"update": update, "control": pkg.Control, "pen": pkg.Pen, "revision": []byte(strconv.Itoa(pkg.Revision)), "remath.qmd": []byte(qmd), "hashtab": table} {
 		if err := w.WriteHeader(&tar.Header{Name: name, Mode: 0600, Size: int64(len(data))}); err != nil {
 			return nil, err
 		}
@@ -144,6 +136,37 @@ func remote(c *ssh.Client) runner {
 }
 
 func perform(action string, run runner, ask prompt) (string, error) {
+	return performWith(action, run, ask, release.Latest)
+}
+
+// Earlier desktop installs recorded the OS in .installed, but only wrote
+// revision after a tablet update. Read the version label for those installs.
+func installedRevision(run runner) (int, error) {
+	b, err := run(device+`if [ -f remath/revision ]; then cat remath/revision; else cat xovi/exthome/qt-resource-rebuilder/remath.qmd; fi`, nil)
+	if err != nil {
+		return 0, err
+	}
+	value := strings.TrimSpace(string(b))
+	if strings.HasPrefix(value, "VERSION ") {
+		parts := regexp.MustCompile(`reMath ([0-9]{1,2})[.]([0-9]{1,2})[.]([0-9]{1,2}) · Updates`).FindStringSubmatch(value)
+		if parts == nil {
+			return 0, nil
+		}
+		n := 0
+		for _, p := range parts[1:] {
+			v, _ := strconv.Atoi(p)
+			n = n*100 + v
+		}
+		return n, nil
+	}
+	n, e := strconv.Atoi(value)
+	if e != nil || n <= 0 || n > 999999 {
+		return 0, errors.New("Invalid installed revision. No changes made.")
+	}
+	return n, nil
+}
+
+func performWith(action string, run runner, ask prompt, load func() (release.Package, error)) (string, error) {
 	switch action {
 	case "Install dependencies", "Check device":
 		return dependencies(action, run, ask, download)
@@ -207,7 +230,7 @@ if grep -q '/xovi[.]so' "/proc/$pid/maps"; then exit 1; else test "$?" = 1; fi`,
 			return "No recent reMath entries.", nil
 		}
 		return strings.ReplaceAll(string(output), "\n", "\r\n"), nil
-	case "Install":
+	case "Install", "Install latest":
 	default:
 		return "", errors.New("Unknown action")
 	}
@@ -223,16 +246,41 @@ if grep -q '/xovi[.]so' "/proc/$pid/maps"; then exit 1; else test "$?" = 1; fi`,
 	if e != nil {
 		return "", e
 	}
-	qmd, e := patch(table, fields[0])
+	if _, e = patch(table, fields[0]); e != nil {
+		return "", e
+	}
+	current := 0
+	if fields[2] != "absent" {
+		current, e = installedRevision(run)
+		if e != nil {
+			return "", e
+		}
+	}
+	pkg, e := load()
+	if e != nil {
+		return "", fmt.Errorf("Cannot retrieve a valid reMath package. Check the PC internet connection and retry. No changes made. %w", e)
+	}
+	version := release.Version(pkg.Revision)
+	if current > pkg.Revision {
+		return "", fmt.Errorf("Installed reMath %s is newer than %s. Refusing downgrade.", release.Version(current), version)
+	}
+	qmd, e := patcher.Build(table, fields[0], pkg.Menu, pkg.Worker)
 	if e != nil {
 		return "", e
 	}
 	summary := fmt.Sprintf("reMarkable 2   |   OS %s\r\nXOVI executor %s   |   reMath %s", fields[0], fields[1], fields[2])
 	if fields[2] != "absent" {
-		if !ask(summary + "\nUpdate the reMath menu, writer and pen helper for offline arithmetic? Close notebooks and finish syncing first.") {
+		if current > 0 {
+			summary += " " + release.Version(current)
+		}
+		verb := "Update to"
+		if current == pkg.Revision {
+			verb = "Reinstall"
+		}
+		if !ask(summary + "\n" + verb + " experimental reMath " + version + "? This resets the tablet update backup. Close notebooks and finish syncing first.") {
 			return "Cancelled.", nil
 		}
-		payload, err := bundle(table, qmd)
+		payload, err := bundle(table, qmd, pkg)
 		if err != nil {
 			return "", err
 		}
@@ -241,23 +289,24 @@ umask 077
 dir=xovi/exthome/qt-resource-rebuilder
 test -f "$dir/remath.qmd" && test -x remath/control && test -x remath/pen || exit 1
 stage=$(mktemp -d /home/root/remath-update.XXXXXX)
-trap 'rm -f "$stage/update" "$stage/pen" "$stage/control" "$stage/remath.qmd" "$stage/hashtab"; rmdir "$stage"' EXIT
+trap 'rm -f "$stage/revision" "$stage/update" "$stage/pen" "$stage/control" "$stage/remath.qmd" "$stage/hashtab"; rmdir "$stage"' EXIT
 tar -xf - -C "$stage"
 cmp -s "$dir/hashtab" "$stage/hashtab" || exit 1
 grep -Fxq "VERSION \"$(cat remath/.installed)\"" "$stage/remath.qmd" || exit 1
 chmod 700 "$stage/update" "$stage/pen" "$stage/control"
 ./remath/pen --stop >/dev/null 2>&1 || true
 rm -f remath/armed remath/ink.sock remath/session
-rm -f remath/next.json remath/backup.json remath/pending remath/revision
+rm -f remath/next.json remath/backup.json remath/pending
 mv -f "$stage/update" remath/update
 mv -f "$stage/pen" remath/pen
 mv -f "$stage/control" remath/control
 mv -f "$stage/remath.qmd" "$dir/remath.qmd"
+mv -f "$stage/revision" remath/revision
 `, payload)
-		return "Writer updated. Click Restart UI if XOVI is running, otherwise Start XOVI.", e
+		return "Installed reMath " + version + ". Click Restart UI if XOVI is running, otherwise Start XOVI.", e
 	}
 	allow := "no"
-	msg := "Install experimental reMath? Close notebooks and finish syncing first."
+	msg := "Install experimental reMath " + version + "? Close notebooks and finish syncing first."
 	if fields[1] == "inactive" {
 		allow = "yes"
 		msg += "\n\nThis will enable XOVI's bundled command executor. It lets QML mods run shell commands as root. Proceed only if you trust all installed mods."
@@ -265,10 +314,10 @@ mv -f "$stage/remath.qmd" "$dir/remath.qmd"
 	if !ask(msg) {
 		return "Cancelled.", nil
 	}
-	payload, e := bundle(table, qmd)
+	payload, e := bundle(table, qmd, pkg)
 	if e != nil {
 		return "", e
 	}
 	_, e = run("allow="+allow+"\n"+install, payload)
-	return "Installed. Close notebooks, then click Start XOVI.\r\nUse a disposable page for the first test.", e
+	return "Installed reMath " + version + ". Close notebooks, then click Start XOVI.\r\nUse a disposable page for the first test.", e
 }

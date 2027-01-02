@@ -194,7 +194,7 @@ func dependencies(action string, run runner, ask prompt, fetch func() ([]byte, e
 				}
 				return prefix + "XOVI executor " + fields[1] + "  |  reMath " + fields[2] + "\r\nMenu table matched. Hardware behavior is unverified.", nil
 			}
-			return prefix + "XOVI and firmware table ready. Click Install.", nil
+			return prefix + "XOVI and firmware table ready. Click Install latest.", nil
 		}
 		state = "rebuild"
 	}
@@ -239,5 +239,5 @@ func dependencies(action string, run runner, ask prompt, fetch func() ([]byte, e
 	if _, err = run(finishTable, nil); err != nil {
 		return "", err
 	}
-	return prefix + "Dependencies prepared. Click Install, then Start XOVI.", nil
+	return prefix + "Dependencies prepared. Click Install latest, then Start XOVI.", nil
 }

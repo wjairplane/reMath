@@ -3,65 +3,26 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/wjairplane/reMath/windows/patch"
+	"github.com/wjairplane/reMath/windows/release"
 )
 
 const baseline = 40300
-const feed = "https://raw.githubusercontent.com/wjairplane/reMath/main/releases/rm2-329.json"
 
-type packageData struct {
-	Revision     int
-	Pen, Control []byte
-	Menu, Worker string
-}
-type envelope struct {
-	Digest  string
-	Payload []byte
-}
 type snapshot struct {
 	Revision          int
 	Pen, Control, QMD []byte
 }
 type device struct{ home, resources string }
-
-func download() ([]byte, error) {
-	client := http.Client{Timeout: 25 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := client.Get(feed)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return nil, errors.New(resp.Status)
-	}
-	return io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-}
-
-func decode(raw []byte) (packageData, error) {
-	var env envelope
-	var p packageData
-	bad := errors.New("invalid reMath release")
-	if json.Unmarshal(raw, &env) != nil || fmt.Sprintf("%x", sha256.Sum256(env.Payload)) != env.Digest || json.Unmarshal(env.Payload, &p) != nil {
-		return p, bad
-	}
-	if p.Revision < baseline || p.Revision > 999999 || len(p.Pen) < 52 || !bytes.Equal(p.Pen[:6], []byte("\x7fELF\x01\x01")) || p.Pen[18] != 40 || p.Pen[19] != 0 || !bytes.HasPrefix(p.Control, []byte("#!/bin/sh\n")) || !strings.Contains(p.Menu, "__REMATH_WRITER__") || !strings.Contains(p.Worker, "remathWriter") {
-		return p, bad
-	}
-	return p, nil
-}
 
 // Sync each temporary file and its rename before advancing the journal.
 func put(path string, b []byte) error {
@@ -173,7 +134,7 @@ func (d device) run(action string, get func() ([]byte, error)) (int, error) {
 	if e != nil {
 		return 1, e
 	}
-	p, e := decode(raw)
+	p, e := release.Decode(raw)
 	if e != nil {
 		return 1, e
 	}
@@ -188,7 +149,7 @@ func (d device) run(action string, get func() ([]byte, error)) (int, error) {
 		if e = put(h+"/next.json", raw); e != nil {
 			return 1, e
 		}
-		fmt.Printf("%d.%d.%d\n", p.Revision/10000, p.Revision/100%100, p.Revision%100)
+		fmt.Println(release.Version(p.Revision))
 		return 10, nil
 	}
 	old := snapshot{Revision: rev}
@@ -225,7 +186,7 @@ func main() {
 		os.Exit(1)
 	}
 	d := device{"/home/root/remath", "/home/root/xovi/exthome/qt-resource-rebuilder"}
-	code, e := d.run(os.Args[1], download)
+	code, e := d.run(os.Args[1], release.Download)
 	if e != nil {
 		fmt.Fprintln(os.Stderr, "reMath update:", e)
 		os.Exit(1)
