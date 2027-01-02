@@ -469,7 +469,8 @@ Item {
         }
     }
     Rectangle {
-        visible: job.waiting && !job.failure
+        objectName: "reMathAnswerOutline"
+        visible: job.waiting && !job.failure && job.answerX >= 0 && job.answerY >= 0
         x: job.answerX - 10
         y: job.answerY - 10
         width: 142

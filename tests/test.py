@@ -256,6 +256,7 @@ for rect,target in [
     assert writer and not writer.property("authorized")
     if target:
         assert (writer.property("answerX"),writer.property("answerY"))==target
+        assert writer.findChild(QObject,"reMathAnswerOutline").property("visible")
         QMetaObject.invokeMethod(writer,"startNext")
         assert writer.property("recordPrompt") and not writer.property("recording")
         QMetaObject.invokeMethod(writer,"startNext")
@@ -404,6 +405,7 @@ for task in ("calibrate","mode","record"):
     job = document.findChild(QObject,"remathWriter")
     assert job and job.property({"calibrate":"calibrating","mode":"modePrompt","record":"recordPrompt"}[task])
     assert not job.property("recording") and not job.property("modeId") and not job.property("authorized")
+    assert not job.findChild(QObject,"reMathAnswerOutline").property("visible")
     assert not document.property("writes") and not document.property("clears")
     win.close()
 print("Native Settings routing, confirmation and no-lasso notebook entry passed")
