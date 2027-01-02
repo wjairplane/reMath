@@ -93,7 +93,7 @@ Item {
                 x: 28; y: 72; font.pixelSize: 24
                 text: job.practiceRow >= 4 ? "Page complete. Tap Finish. Use a fresh page for more rows." :
                       !job.ready ? "Select Ballpoint. Use a blank portrait page at normal zoom." :
-                      job.collecting ? "Write one symbol per box. Lift the pen and tap Save row with a finger." :
+                      job.collecting ? "Write between the marks. Lift the pen and tap Save row with a finger." :
                       "60 seconds per row. Save stores shapes locally. Practice ink stays on this page."
             }
             Row {
@@ -121,22 +121,33 @@ Item {
                 }
             }
         }
-        // Only the controls above accept input. These guides pass the pen to xochitl.
-        Row {
-            x: 114; y: 480 + 320 * job.practiceRow
-            visible: job.practiceRow < 4
-            Repeater {
-                model: job.calibrating ? 14 : 0
-                Rectangle {
-                    width: 84; height: 150
-                    color: "transparent"
-                    border.color: job.collecting ? "#666666" : "#aaaaaa"
-                    border.width: 2
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: -52
-                        font.pixelSize: 34
-                        text: "0123456789+−×÷".charAt(index)
+        // Keep even transparent delegates outside the 84 x 150 capture
+        // cells in ink.h. Native ink may exclude a whole overlay's bounds.
+        Repeater {
+            model: job.calibrating && job.practiceRow < 4 ? 2 : 0
+            Row {
+                objectName: index === 0 ? "guideAbove" : "guideBelow"
+                readonly property bool above: index === 0
+                x: 114
+                y: 480 + 320 * job.practiceRow + (above ? -68 : 158)
+                Repeater {
+                    model: 14
+                    Item {
+                        width: 84
+                        height: parent.above ? 60 : 12
+                        Text {
+                            visible: parent.parent.above
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            font.pixelSize: 34
+                            text: "0123456789+−×÷".charAt(index)
+                        }
+                        Rectangle {
+                            x: 5
+                            y: parent.parent.above ? 56 : 0
+                            width: 74
+                            height: 3
+                            color: job.collecting ? "#444444" : "#aaaaaa"
+                        }
                     }
                 }
             }
@@ -587,7 +598,7 @@ Item {
             width: parent.width/2
             height: 80
             border.width: 1
-            Text { anchors.centerIn: parent; text: "reMath 4.5.0 · Updates"; font.pixelSize: 24 }
+            Text { anchors.centerIn: parent; text: "reMath 4.5.1 · Updates"; font.pixelSize: 24 }
             MouseArea { anchors.fill: parent; onClicked: { job.updateState = "menu"; expiry.restart() } }
         }
         Rectangle {
@@ -610,7 +621,7 @@ Item {
                       job.updateState === "confirmRestart" ? "Restart notebook app now? Save and sync first." :
                       job.updateState === "confirmRestore" ? "Restore the previous reMath files?" :
                       job.updateState === "error" ? "Failed · Check Wi-Fi, clock or backup availability" :
-                      "reMath 4.5.0 · Wi-Fi required to check GitHub"
+                      "reMath 4.5.1 · Wi-Fi required to check GitHub"
             }
             Text { x: 760; y: 12; text: "×"; font.pixelSize: 40; visible: !job.updating }
             MouseArea {

@@ -44,7 +44,7 @@ Each round allows 60 seconds including review and stores up to 64 pen contacts l
 ## Guided calibration
 
 1. On a fresh portrait scratch page at normal zoom, make a starter mark near the top. Lasso it and tap **Math → Calculate → Calibrate**.
-2. Select Ballpoint manually. Lift the pen away and tap **Start row** with a finger. Write one symbol per labeled box, in order, within 60 seconds. Leave space at each edge. Use either ÷ or / in the last box.
+2. Select Ballpoint manually. Lift the pen away and tap **Start row** with a finger. Write each symbol between its upper and lower guide marks, in order, within 60 seconds. Leave space at each edge. Use either ÷ or / in the last column.
 3. Lift the pen and tap **Save row** with a finger. Use a new row if any symbol was wrong. The app checks for missing ink and border crossings and trusts your labels. Avoid erasing or moving the page during capture.
 4. Repeat for up to four rows on this page, then tap **Finish**. Use a new scratch page for more attempts. The latest four successful rows are kept locally. Edit → Erase samples removes all individual and row samples.
 

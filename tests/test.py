@@ -308,6 +308,12 @@ for n in range(4):
     tap(400,270)
     assert practice.property("collecting")
     QTest.qWait(50)
+    guides = {item.objectName():item for group in practice.childItems() for item in group.childItems()
+              if item.objectName() in ("guideAbove", "guideBelow")}
+    top = 480 + 320*n
+    assert guides["guideAbove"].y() + guides["guideAbove"].height() < top
+    assert guides["guideBelow"].y() > top + 150
+    assert all(g.x()==114 and g.width()==14*84 for g in guides.values())
     if n==0: windows[-1].grabWindow().save("build/calibration.png")
     tap(400,270)
     assert practice.property("rowsSaved")==n+1 and not practice.property("collecting")

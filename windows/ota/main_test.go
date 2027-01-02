@@ -31,7 +31,7 @@ func TestUpdate(t *testing.T) {
 		return b
 	}
 	var table bytes.Buffer
-	for k, v := range map[uint64]string{17607111715072197239: "3.29.1.2", 33: "/qml/SelectionContextualMenu.qml", 55: "/qml/DocumentView.qml"} {
+	for k, v := range map[uint64]string{17607111715072197239: "3.29.1.2", 33: "/qml/SelectionContextualMenu.qml", 55: "/qml/DocumentView.qml", 56: "/qml/device/view/settings/Settings.qml", 57: "/qt/qml/xofm/modules/settings/qml/QuickSettingsWindow.qml"} {
 		binary.Write(&table, binary.BigEndian, k)
 		binary.Write(&table, binary.BigEndian, uint32(len(v)))
 		table.WriteString(v)
@@ -79,6 +79,11 @@ func TestUpdate(t *testing.T) {
 	check("apply", 12)
 	if !bytes.Contains(read(q+"/remath.qmd"), []byte("AFFECT [[33]]")) || !bytes.Equal(read(h+"/pen"), release.Pen) {
 		t.Fatal("bad deployment")
+	}
+	for _, item := range []string{"reMathWatchToggle", "reMathSettings", "guideAbove", "guideBelow"} {
+		if !bytes.Contains(read(q+"/remath.qmd"), []byte(item)) {
+			t.Fatalf("missing %s after update", item)
+		}
 	}
 	check("check", 11)
 	write(h+"/pending", nil)
