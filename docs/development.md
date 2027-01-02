@@ -61,3 +61,7 @@ If xochitl fails to launch, remove only /home/root/xovi/exthome/qt-resource-rebu
 - **Wrong outline** — cancel. Check Writer logs for selection, view, placement and refusal messages.
 - **No strokes** — inspect the same log. Exit 3 indicates a missing/expired permit, 4 a busy or incompatible digitizer, 5 interrupted or failed output. Check `/home/root/remath/pen --probe` with stylus away. Do not redirect writes to other input devices.
 - **Wrong placement, joined strokes or lasso gestures** — stop testing. Save the exact OS build, tool state and observations. Uninstall before firmware updates.
+
+## Publishing reMath
+
+For each tablet update, publish a matching GitHub prerelease tagged from the same commit. Include on-device update instructions and a verified Windows online installer link. Keep Android APKs private and exclude them from all release assets and archives. Verify the live feed, tag, prerelease status and downloads after publishing.
